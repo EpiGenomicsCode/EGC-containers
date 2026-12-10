@@ -21,9 +21,16 @@ From: ubuntu:22.04
     export PERL5LIB=$CONDA_DIR/lib/perl5/site_perl:$CONDA_DIR/lib/perl5
     export LANG=C.UTF-8
     export LC_ALL=C.UTF-8
+    export PYTHONNOUSERSITE=1
     export OMPI_MCA_btl_base_warn_component_unused=0
+    export OMPI_MCA_rmaps_base_oversubscribe=1
+    export OMPI_MCA_plm=^slurm
+    export OMPI_MCA_ras=^slurm
     export OMPI_ALLOW_RUN_AS_ROOT=1
     export OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1
+    unset PYTHONPATH
+    unset LD_LIBRARY_PATH
+    unset PERL_LOCAL_LIB_ROOT
 %post
     set -e -x
 
@@ -163,20 +170,43 @@ From: ubuntu:22.04
     export MEME_PREFIX=/opt/meme
     export PATH=$MEME_PREFIX/bin:$CONDA_DIR/bin:$PATH
     export PERL5LIB=$CONDA_DIR/lib/perl5/site_perl:$CONDA_DIR/lib/perl5
+    export LANG=C.UTF-8
+    export LC_ALL=C.UTF-8
+    export PYTHONNOUSERSITE=1
     export OMPI_MCA_btl_base_warn_component_unused=0
+    export OMPI_MCA_rmaps_base_oversubscribe=1
+    export OMPI_MCA_plm=^slurm
+    export OMPI_MCA_ras=^slurm
     export OMPI_ALLOW_RUN_AS_ROOT=1
     export OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1
-    echo "MEME Suite v5.5.8 environment active (MPI enabled)."
-    exec /bin/bash -l
+    unset PYTHONPATH LD_LIBRARY_PATH PERL_LOCAL_LIB_ROOT
+    if [ $# -eq 0 ]; then
+        echo "MEME Suite v5.5.8 environment active (MPI enabled)." >&2
+        exec /bin/bash --norc --noprofile
+    fi
+    exec "$@"
 %test
+    set -e
     export PATH=/opt/meme/bin:/opt/conda/bin:$PATH
     export PERL5LIB=/opt/conda/lib/perl5/site_perl:/opt/conda/lib/perl5
+    export LANG=C.UTF-8
+    export LC_ALL=C.UTF-8
+    export PYTHONNOUSERSITE=1
     export OMPI_ALLOW_RUN_AS_ROOT=1
     export OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1
     export OMPI_MCA_btl_base_warn_component_unused=0
+    export OMPI_MCA_rmaps_base_oversubscribe=1
+    export OMPI_MCA_plm=^slurm
+    export OMPI_MCA_ras=^slurm
+    unset PYTHONPATH LD_LIBRARY_PATH PERL_LOCAL_LIB_ROOT
     echo "=== Version check ==="
-    meme -version || true
-    fimo --version || true
+    meme -version
+    fimo --version
     echo "=== MPI linkage check ==="
-    ldd $(which meme) 2>/dev/null | grep -i mpi && echo "PASS: MPI linked" || echo "FAIL: MPI not linked"
+    if ldd "$(which meme)" 2>/dev/null | grep -qi mpi; then
+        echo "PASS: MPI linked"
+    else
+        echo "FAIL: MPI not linked" >&2
+        exit 1
+    fi
 

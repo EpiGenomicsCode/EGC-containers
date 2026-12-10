@@ -23,6 +23,23 @@ From: continuumio/miniconda3:23.5.2-0
 
 %environment
     export PATH=/opt/conda/bin:$PATH
+    export LC_ALL=C.UTF-8
+    export LANG=C.UTF-8
+    export PYTHONNOUSERSITE=1
+    unset PYTHONPATH
+    unset LD_LIBRARY_PATH
+    unset PERL5LIB
+    unset PERL_LOCAL_LIB_ROOT
 
 %runscript
     exec bowtie2 "$@"
+
+%test
+    set -e
+    export PATH=/opt/conda/bin:$PATH
+    export LC_ALL=C.UTF-8
+    export PYTHONNOUSERSITE=1
+    unset PYTHONPATH LD_LIBRARY_PATH PERL5LIB PERL_LOCAL_LIB_ROOT
+    bowtie2 --version
+    bowtie2-build --version
+    bowtie2-inspect --version

@@ -16,8 +16,12 @@ Related links:
 
 ## Notes
 
-- **Pinned version:** bedtools v2.31.1
-- **Location:** bedtools binaries linked into `/usr/local/bin`
+- **Pinned versions:** FitHiChIP v11.0, HiC-Pro v3.1.0, Python 3.11
+- **Locations:**
+  - FitHiChIP: `/opt/FitHiChIP`
+  - HiC-Pro: `/usr/local/bin/HiC-Pro_3.1.0`
+  - Conda binaries (`bowtie2`, `samtools`, `bedtools`, `macs2`, `cooler`, `R`, etc.): `/opt/conda/bin`
+  - R libraries: `/opt/R_libs`
 - FitHiChIP performance notes on the tool itself:
     - the tool itself is a massive memory hog for the first few minutes (Olivia's data reached +50GB on hg38) and then drops down to near-zero for the rest of the hours of runtime
     - allow for a long run time so run it in the background or detachable session
@@ -44,12 +48,12 @@ singularity build fithichip.sif fithichip.def
 
 ### Run command
 
-The absolute path input is important because FitHiChIP needs to execute from within its directory in the image and it is unclear what the path from the image directory to the local system `.config` file would look like. Absolute paths are usually safer.
+You can pass either a relative or absolute path to your `config.txt` on the command line (the container resolves it before changing directories into `/opt/FitHiChIP`). However, all input and output paths **inside** `config.txt` (e.g., `ValidPairs`, `PeakFile`, `OutDir`, `ChrSizeFile`) **must be absolute paths**, because FitHiChIP executes from `/opt/FitHiChIP` inside the read-only image. Remember to bind-mount (`--bind`) any host directories referenced in `config.txt` that are outside your default Singularity/Apptainer bind paths.
 
 Example command to run:
 
 ```
-singularity run fithichip.sif /absolute/path/to/config.txt
+singularity run fithichip.sif path/to/config.txt
 ```
 
 Read more about the config file on the FitHiChIP documentation: https://ay-lab.github.io/FitHiChIP/html/usage/configuration.html

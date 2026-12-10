@@ -1,5 +1,13 @@
 Bootstrap: docker
-From: bitnami/minideb:latest
+From: bitnami/minideb:bookworm
+
+%help
+    Singularity container with ScriptManager (v0.15), Samtools (1.21), and HTSlib (1.21: bgzip, tabix, htsfile).
+
+    Usage:
+      singularity exec scriptmanager_samtools.sif samtools --version
+      singularity exec scriptmanager_samtools.sif scriptmanager -V
+      JAVA_OPTS="-Xmx4g" singularity exec scriptmanager_samtools.sif scriptmanager <subcommand> ...
 
 %labels
     Author Olivia Wen-Mei Lang
@@ -7,13 +15,15 @@ From: bitnami/minideb:latest
     Description ScriptManager (v0.15) and Samtools (1.21) + HTSlib (1.21) (with htscodecs) on Bitnami Minideb
 
 %post
+    set -e
+
     # Update and install build dependencies
     apt-get update && apt-get install -y \
         build-essential \
         autoconf \
         automake \
         default-jre \
-        libncurses5-dev \
+        libncurses-dev \
         libbz2-dev \
         liblzma-dev \
         libcurl4-openssl-dev \
@@ -26,7 +36,8 @@ From: bitnami/minideb:latest
         libdeflate-dev \
         libtool \
         unzip \
-        curl
+        curl \
+        && apt-get clean && rm -rf /var/lib/apt/lists/*
 
     # Build HTSlib (with submodules)
     cd /opt
@@ -39,9 +50,6 @@ From: bitnami/minideb:latest
     make
     make install
 
-    # Add HTSLIB to PATH
-    echo 'export PATH=/opt/htslib/bin:$PATH' >> /environment
-
     # Build Samtools with HTSlib
     cd /opt
     wget https://github.com/samtools/samtools/releases/download/1.21/samtools-1.21.tar.bz2
@@ -53,17 +61,49 @@ From: bitnami/minideb:latest
     make
     make install
 
-    # Add Samtools to PATH
-    echo 'export PATH=/opt/samtools/bin:$PATH' >> /environment
-
     # Clean-up
     rm /opt/samtools-1.21.tar.bz2 /opt/htslib-1.21.tar.bz2
 
     # Set-up ScriptManager
     cd /opt
     wget -O ScriptManager.jar https://github.com/CEGRcode/scriptmanager/releases/download/v0.15/ScriptManager-v0.15.jar
-    echo '#!/bin/bash\njava -jar /opt/ScriptManager.jar "$@"' > /usr/bin/scriptmanager
+    printf '%s\n' \
+        '#!/bin/bash' \
+        'if [ $# -gt 0 ]; then' \
+        '    exec java -Djava.awt.headless=true ${JAVA_OPTS:-} -jar /opt/ScriptManager.jar "$@"' \
+        'else' \
+        '    exec java ${JAVA_OPTS:-} -jar /opt/ScriptManager.jar' \
+        'fi' > /usr/bin/scriptmanager
     chmod +x /usr/bin/scriptmanager
 
 %environment
-    export PATH=/opt/samtools/bin:$PATH
+    export PATH=/opt/samtools/bin:/opt/htslib/bin:$PATH
+    export LC_ALL=C.UTF-8
+    export LANG=C.UTF-8
+    unset LD_LIBRARY_PATH
+
+%runscript
+    if [ $# -eq 0 ]; then
+        echo "scriptmanager_samtools container"
+        echo "Includes:"
+        echo "  - ScriptManager v0.15"
+        echo "  - samtools 1.21"
+        echo "  - htslib 1.21 (bgzip, tabix, htsfile)"
+        echo ""
+        echo "Examples:"
+        echo "  scriptmanager -V"
+        echo "  samtools --version"
+        echo "  bgzip --version"
+        exit 0
+    fi
+    exec "$@"
+
+%test
+    set -e
+    export PATH=/opt/samtools/bin:/opt/htslib/bin:$PATH
+    export LC_ALL=C.UTF-8
+    unset LD_LIBRARY_PATH
+    samtools --version
+    bgzip --version
+    tabix --version
+    scriptmanager -V

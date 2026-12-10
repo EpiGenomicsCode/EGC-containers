@@ -43,19 +43,40 @@ From: continuumio/miniconda3:23.5.2-0
 
 %environment
     export PATH=/opt/conda/bin:$PATH
+    export LC_ALL=C.UTF-8
+    export LANG=C.UTF-8
+    export PYTHONNOUSERSITE=1
+    unset PYTHONPATH
+    unset LD_LIBRARY_PATH
 
 %runscript
-    echo "deepTools container"
-    echo "Includes:"
-    echo "  - deepTools 3.5.6"
-    echo ""
-    echo "Common tools:"
-    echo "  bamCoverage"
-    echo "  bamCompare"
-    echo "  computeMatrix"
-    echo "  plotHeatmap"
-    echo "  plotProfile"
-    echo ""
-    echo "Example:"
-    echo "  bamCoverage --help"
+    if [ $# -eq 0 ]; then
+        echo "deepTools container"
+        echo "Includes:"
+        echo "  - deepTools 3.5.6"
+        echo ""
+        echo "Common tools:"
+        echo "  bamCoverage"
+        echo "  bamCompare"
+        echo "  computeMatrix"
+        echo "  plotHeatmap"
+        echo "  plotProfile"
+        echo ""
+        echo "Example:"
+        echo "  bamCoverage --help"
+        exit 0
+    fi
     exec "$@"
+
+%test
+    set -e
+    export PATH=/opt/conda/bin:$PATH
+    export LC_ALL=C.UTF-8
+    export PYTHONNOUSERSITE=1
+    unset PYTHONPATH LD_LIBRARY_PATH
+    deeptools --version
+    bamCoverage --version
+    bamCompare --version
+    computeMatrix --version
+    plotHeatmap --version
+    plotProfile --version

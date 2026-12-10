@@ -1,6 +1,9 @@
 Bootstrap: docker
 From: continuumio/miniconda3:23.5.2-0
 
+%help
+    Singularity container with bedtools 2.31.1 installed via bioconda.
+
 %labels
     Author William KM Lai
     Description "Container with bedtools from Bioconda"
@@ -20,8 +23,19 @@ From: continuumio/miniconda3:23.5.2-0
 
 %environment
     export PATH=/opt/conda/bin:$PATH
-    export LD_LIBRARY_PATH=/opt/conda/lib:$LD_LIBRARY_PATH
+    export LC_ALL=C.UTF-8
+    export LANG=C.UTF-8
+    export PYTHONNOUSERSITE=1
+    unset PYTHONPATH
+    unset LD_LIBRARY_PATH
 
 %runscript
     exec bedtools "$@"
+
+%test
+    set -e
+    export PATH=/opt/conda/bin:$PATH
+    export LC_ALL=C.UTF-8
+    unset PYTHONPATH LD_LIBRARY_PATH
+    bedtools --version
 

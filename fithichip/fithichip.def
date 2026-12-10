@@ -16,15 +16,25 @@ From: continuumio/miniconda3:23.5.2-0
 
     Run FitHiChIP:
         FitHiChIP_HiCPro.sh uses relative paths to call its R scripts,
-        so it MUST be run from /opt/FitHiChIP as the working directory:
+        so it MUST be run from /opt/FitHiChIP as the working directory.
+        The CLI <path_to_config> may be relative or absolute, but all
+        file/directory paths INSIDE the config file must be absolute paths:
 
-        singularity run fithichip.sif /absolute/path/to/config.txt
+        singularity run fithichip.sif <path_to_config>
 
 %environment
     export PATH="/usr/local/bin:/opt/conda/bin:/usr/local/bin/HiC-Pro_3.1.0/bin:/usr/local/bin/HiC-Pro_3.1.0/scripts:/opt/FitHiChIP:$PATH"
     export R_LIBS_SITE="/opt/R_libs"
+    export R_PROFILE_USER="/dev/null"
+    export R_ENVIRON_USER="/dev/null"
+    export R_LIBS_USER="/nonexistent"
+    export PYTHONNOUSERSITE=1
     export LC_ALL=C
     export LANG=C
+    unset PYTHONPATH
+    unset LD_LIBRARY_PATH
+    unset PERL5LIB
+    unset PERL_LOCAL_LIB_ROOT
 
 %post
     export DEBIAN_FRONTEND=noninteractive
@@ -157,8 +167,9 @@ From: continuumio/miniconda3:23.5.2-0
     wget -q https://genome.ucsc.edu/goldenPath/help/examples/interact/interact.as \
         -O /opt/FitHiChIP/interact.as
 
-    # Ensure R_LIBS_SITE is set for interactive bash shells (e.g. singularity shell)
+    # Ensure R_LIBS_SITE and isolated R_LIBS_USER are set for interactive bash shells (e.g. singularity shell)
     echo "export R_LIBS_SITE=/opt/R_libs" >> /etc/bash.bashrc
+    echo "export R_LIBS_USER=/nonexistent" >> /etc/bash.bashrc
 
     echo ""
     echo "=== FitHiChIP build complete ==="
@@ -168,18 +179,38 @@ From: continuumio/miniconda3:23.5.2-0
         echo "FitHiChIP Singularity container"
         echo ""
         echo "Usage:"
-        echo "  singularity run fithichip.sif <absolute_path_to_config>"
+        echo "  singularity run fithichip.sif <path_to_config>"
         echo ""
-        echo "  The config file must use absolute paths for all inputs/outputs."
+        echo "  Note: All file/directory paths INSIDE the config file must use absolute paths."
         echo "  FitHiChIP is run from /opt/FitHiChIP as the working directory."
         exit 1
     fi
-    cd /opt/FitHiChIP
-    exec bash FitHiChIP_HiCPro.sh -C "$1"
+    case "$1" in
+        -*)
+            cd /opt/FitHiChIP
+            exec bash FitHiChIP_HiCPro.sh "$@"
+            ;;
+        *)
+            if [ ! -f "$1" ]; then
+                echo "ERROR: Configuration file not found: $1" >&2
+                exit 1
+            fi
+            CONFIG="$(realpath -- "$1")"
+            shift
+            cd /opt/FitHiChIP
+            exec bash FitHiChIP_HiCPro.sh -C "$CONFIG" "$@"
+            ;;
+    esac
 
 %test
+    set -e
     export PATH="/usr/local/bin:/opt/conda/bin:/usr/local/bin/HiC-Pro_3.1.0/bin:/usr/local/bin/HiC-Pro_3.1.0/scripts:/opt/FitHiChIP:$PATH"
     export R_LIBS_SITE="/opt/R_libs"
+    export R_PROFILE_USER="/dev/null"
+    export R_ENVIRON_USER="/dev/null"
+    export R_LIBS_USER="/nonexistent"
+    export PYTHONNOUSERSITE=1
+    unset PYTHONPATH LD_LIBRARY_PATH PERL5LIB PERL_LOCAL_LIB_ROOT
 
     echo "=== which ==="
     unset -f which 2>/dev/null || true
@@ -189,14 +220,16 @@ From: continuumio/miniconda3:23.5.2-0
     echo ""
     echo "=== Tool versions ==="
     python3  --version
-    bedtools --version  | head -1
-    bowtie2  --version  | head -1
-    bgzip    --version  | head -1
-    tabix    --version  | head -1
+    bedtools --version
+    bowtie2  --version
+    bgzip    --version
+    tabix    --version
     macs2    --version
-    samtools --version  | head -1
-    R        --version  | head -1
-    HiC-Pro  --version
+    samtools --version
+    R        --version
+    hicpro_out="$(HiC-Pro --version 2>&1 || true)"
+    printf '%s\n' "$hicpro_out"
+    printf '%s\n' "$hicpro_out" | grep -qi "HiC-Pro"
 
     echo ""
     echo "=== HiC-Pro internals ==="

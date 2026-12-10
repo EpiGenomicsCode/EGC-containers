@@ -1,13 +1,13 @@
 # bedtools 2.31.1 Singularity Container
 
 This repository contains a Singularity/Apptainer definition file for building a portable container with [bedtools](https://bedtools.readthedocs.io/en/latest/) **v2.31.1**, installed via [Bioconda](https://bioconda.github.io/).  
-The container includes all bowtie2 command-line tools (e.g., `bedtools intersect`, `bedtools closest`, `bedtools-genomecov`) in the system `PATH`.
+The container includes all bedtools command-line subcommands (e.g., `bedtools intersect`, `bedtools closest`, `bedtools genomecov`) in the system `PATH`.
 
 ---
 
 ## Notes
 - **Pinned version:** bedtools v2.31.1
-- **Location:** bedtools binaries linked into `/usr/local/bin`
+- **Location:** bedtools binaries installed in `/opt/conda/bin`
 
 ---
 
@@ -26,5 +26,10 @@ singularity build bedtools_2.31.1.sif bedtools_2.31.1.def
 
 Example command to run bedtools
 ```
-singularity exec bedtools
+singularity exec bedtools_2.31.1.sif bedtools --version
+```
+
+Example command to run `bedtools intersect`
+```
+singularity exec bedtools_2.31.1.sif bedtools intersect -a peaks.bed -b regions.bed > overlap.bed
 ```

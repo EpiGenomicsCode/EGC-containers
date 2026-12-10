@@ -1,6 +1,6 @@
 # MEME Suite 5.5.8 Singularity Container
 
-This repository contains two Singularity/Apptainer definition file for building a portable container with the [MEME Suite](http://meme-suite.org/) **v5.5.8**, installed either via [Bioconda](https://bioconda.github.io/) or building directly from source.
+This repository contains two Singularity/Apptainer definition files for building a portable container with the [MEME Suite](http://meme-suite.org/) **v5.5.8**, installed either via [Bioconda](https://bioconda.github.io/) or building directly from source.
 
 The container includes all MEME command-line tools (e.g., `meme`, `meme-chip`, `fimo`) in the system `PATH`.
 
@@ -8,7 +8,9 @@ The container includes all MEME command-line tools (e.g., `meme`, `meme-chip`, `
 
 ## Notes
 - **Pinned version:** MEME Suite v5.5.8
-- **Location:** MEME binaries linked into `/usr/local/bin`
+- **Locations:**
+  - Bioconda image (`meme-suite_5.5.8.def`): binaries in `/opt/conda/envs/meme/bin` and symlinked into `/usr/local/bin`
+  - Source MPI image (`meme-suite_5.5.8_MPI.def`): MEME binaries in `/opt/meme/bin`, Perl/Python in `/opt/conda/bin`
 - **Source:** Building with source is required for multi-core MEME support (MPI)
 
 ---
@@ -46,8 +48,17 @@ Example command to run FIMO
 singularity exec meme-suite_5.5.8.sif fimo
 ```
 
-Example command to run MEME with multi-core (e.g., 2) support
+Example command to run MEME with multi-core (e.g., 4) support
 ```
-singularity exec meme-suite_5.5.8_MPI.sif meme -p 2 --oversubscribe
+singularity exec meme-suite_5.5.8_MPI.sif meme input.fa -dna -oc meme_out -p 4
 ```
- - Note that ``--oversubscribe`` is a Apptainer container command (**NOT** part of the MEME-suite) to force the usage of multiple cores
+
+Example command to run MEME-ChIP with multi-core MEME support
+```
+singularity exec meme-suite_5.5.8_MPI.sif meme-chip input.fa -oc memechip_out -meme-p 4
+```
+- The MPI container preconfigures OpenMPI oversubscription (`OMPI_MCA_rmaps_base_oversubscribe=1`) and disables SLURM launcher/allocator probing inside the container (`OMPI_MCA_plm=^slurm`, `OMPI_MCA_ras=^slurm`), so `-p <N>` / `-meme-p <N>` works directly on both local machines and SLURM nodes without needing extra flags.
+- If you need to pass explicit OpenMPI `mpirun` flags (such as `--oversubscribe`) on an older build, pass them **quoted** inside `-p` / `-meme-p` so MEME forwards them to `mpirun`:
+```
+singularity exec meme-suite_5.5.8_MPI.sif meme input.fa -dna -oc meme_out -p "4 --oversubscribe"
+```

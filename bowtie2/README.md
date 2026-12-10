@@ -7,7 +7,7 @@ The container includes all bowtie2 command-line tools (e.g., `bowtie2`, `bowtie2
 
 ## Notes
 - **Pinned version:** bowtie2 v2.5.4
-- **Location:** bowtie2 binaries linked into `/usr/local/bin`
+- **Location:** bowtie2 binaries installed in `/opt/conda/bin`
 
 ---
 
@@ -26,10 +26,10 @@ singularity build bowtie2_2.5.4.sif bowtie2_2.5.4.def
 
 Example command to run bowtie2
 ```
-singularity exec bowtie2
+singularity exec bowtie2_2.5.4.sif bowtie2 --help
 ```
 
 Example command to run bowtie2-build (for indexes)
 ```
-singularity exec bowtie2-build
+singularity exec bowtie2_2.5.4.sif bowtie2-build --help
 ```

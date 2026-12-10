@@ -2,11 +2,12 @@
 
 This repository contains a Singularity/Apptainer definition file for building a portable container with most common NGS-aligners installed via [Bioconda](https://bioconda.github.io/).
 Current included algorithms:
-[bowtie2](https://github.com/BenLangmead/bowtie2)
-[bwa](https://github.com/lh3/bwa)
-[minimap2](https://github.com/lh3/minimap2)
-[star](https://github.com/alexdobin/STAR)
-[samtools](https://www.htslib.org/)
+- [bowtie2](https://github.com/BenLangmead/bowtie2)
+- [bwa](https://github.com/lh3/bwa)
+- [minimap2](https://github.com/lh3/minimap2)
+- [star](https://github.com/alexdobin/STAR)
+- [samtools](https://www.htslib.org/)
+- [picard](https://broadinstitute.github.io/picard/)
 
 The container includes all command-line tools in the system `PATH`.
 
@@ -19,7 +20,8 @@ The container includes all command-line tools in the system `PATH`.
   - minimap2 v2.28
   - star v2.7.11b
   - samtools v1.21
-- **Location:** Binaries linked into `/usr/local/bin`
+  - picard v3.1.1
+- **Location:** Binaries installed in `/opt/conda/bin`
 
 ---
 

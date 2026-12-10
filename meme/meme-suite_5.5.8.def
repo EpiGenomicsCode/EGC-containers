@@ -12,11 +12,15 @@ From: ubuntu:22.04
       singularity run meme.sif
 %environment
     export CONDA_DIR=/opt/conda
-    export PATH=$CONDA_DIR/bin:$PATH
     export MEME_CONDA_ENV=meme
-    export PATH=/usr/local/bin:$PATH
+    export PATH=/usr/local/bin:$CONDA_DIR/envs/meme/bin:$CONDA_DIR/bin:$PATH
     export LANG=C.UTF-8
     export LC_ALL=C.UTF-8
+    export PYTHONNOUSERSITE=1
+    unset PYTHONPATH
+    unset LD_LIBRARY_PATH
+    unset PERL5LIB
+    unset PERL_LOCAL_LIB_ROOT
 %post
     set -e -x
     apt-get update && apt-get install -y --no-install-recommends \
@@ -53,12 +57,22 @@ From: ubuntu:22.04
     fi
 %runscript
     export CONDA_DIR=/opt/conda
-    export PATH=$CONDA_DIR/bin:$PATH
-    if [ -f "$CONDA_DIR/bin/activate" ]; then
-        . "$CONDA_DIR/bin/activate" meme >/dev/null 2>&1 || true
+    export PATH=/usr/local/bin:$CONDA_DIR/envs/meme/bin:$CONDA_DIR/bin:$PATH
+    export LANG=C.UTF-8
+    export LC_ALL=C.UTF-8
+    export PYTHONNOUSERSITE=1
+    unset PYTHONPATH LD_LIBRARY_PATH PERL5LIB PERL_LOCAL_LIB_ROOT
+    if [ $# -eq 0 ]; then
+        echo "MEME Suite v5.5.8 environment active." >&2
+        exec /bin/bash --norc --noprofile
     fi
-    echo "MEME Suite v5.5.8 environment active."
-    exec /bin/bash -l
+    exec "$@"
 %test
-    /usr/local/bin/meme -version || true
-    /usr/local/bin/fimo -version || true
+    set -e
+    export PATH=/usr/local/bin:/opt/conda/envs/meme/bin:/opt/conda/bin:$PATH
+    export LANG=C.UTF-8
+    export LC_ALL=C.UTF-8
+    export PYTHONNOUSERSITE=1
+    unset PYTHONPATH LD_LIBRARY_PATH PERL5LIB PERL_LOCAL_LIB_ROOT
+    /usr/local/bin/meme -version
+    /usr/local/bin/fimo --version

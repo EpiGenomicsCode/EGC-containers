@@ -2,12 +2,12 @@
 
 This repository contains a Singularity/Apptainer definition file for building a portable container with RNA-seq processing algorithms installed via [Bioconda](https://bioconda.github.io/).
 Current included algorithms:
-[star](https://github.com/alexdobin/STAR)
-[salmon](https://github.com/COMBINE-lab/salmon)
-[kallisto](https://github.com/pachterlab/kallisto)
-[samtools](https://www.htslib.org/)
-[htseq](https://htseq.readthedocs.io/en/latest/)
-[subread](https://subread.sourceforge.net/)
+- [star](https://github.com/alexdobin/STAR)
+- [salmon](https://github.com/COMBINE-lab/salmon)
+- [kallisto](https://github.com/pachterlab/kallisto)
+- [samtools](https://www.htslib.org/)
+- [htseq](https://htseq.readthedocs.io/en/latest/)
+- [subread](https://subread.sourceforge.net/)
 
 The container includes all command-line tools in the system `PATH`.
 
@@ -21,7 +21,7 @@ The container includes all command-line tools in the system `PATH`.
   - samtools v1.21
   - htseq v2.0.9
   - subread v2.1.1
-- **Location:** Binaries linked into `/usr/local/bin`
+- **Location:** Binaries installed in `/opt/conda/bin`
 
 ---
 
