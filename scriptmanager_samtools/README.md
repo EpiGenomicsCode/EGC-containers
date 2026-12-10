@@ -17,7 +17,7 @@ We built a Singularity container with both ScriptManager (and Java) and [samtool
 ### Build Command
 
 ```
-singularity build scriptmanager_samtools.sif scriptmanager_samtools.def
+singularity build scriptmanager_samtools_1.3.sif scriptmanager_samtools_1.3.def
 ```
 - Note: On shared HPC login nodes with strict memory limits (e.g., ROAR), build on a compute/interactive node with `--fakeroot` (if supported) or via an external builder such as [Sylabs Cloud](https://cloud.sylabs.io/).
 
@@ -25,11 +25,11 @@ singularity build scriptmanager_samtools.sif scriptmanager_samtools.def
 
 Example command to run samtools
 ```
-singularity exec scriptmanager_samtools.sif samtools index INPUT.bam
+singularity exec scriptmanager_samtools_1.3.sif samtools index INPUT.bam
 ```
 
 Example command to run scriptmanager (CLI commands automatically run in headless JVM mode; set `JAVA_OPTS` to customize JVM heap size)
 ```
-singularity exec scriptmanager_samtools.sif scriptmanager coordinate-manipulation expand-bed INPUT.bed -c 1000 -o OUTPUT_1000bp.bed
-JAVA_OPTS="-Xmx4g" singularity exec scriptmanager_samtools.sif scriptmanager coordinate-manipulation expand-bed INPUT.bed -c 1000 -o OUTPUT_1000bp.bed
+singularity exec scriptmanager_samtools_1.3.sif scriptmanager coordinate-manipulation expand-bed INPUT.bed -c 1000 -o OUTPUT_1000bp.bed
+JAVA_OPTS="-Xmx4g" singularity exec scriptmanager_samtools_1.3.sif scriptmanager coordinate-manipulation expand-bed INPUT.bed -c 1000 -o OUTPUT_1000bp.bed
 ```

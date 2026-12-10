@@ -1,0 +1,9 @@
+# Built container images
+*.sif
+*.simg
+
+# macOS & editor artifacts
+.DS_Store
+*.swp
+*~
+__pycache__/

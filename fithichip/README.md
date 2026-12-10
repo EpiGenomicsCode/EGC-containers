@@ -43,7 +43,7 @@ Related links:
 - Allow for ~20min minutes to build on [Sylabs](https://sylabs.io/singularity/)
 
 ```
-singularity build fithichip.sif fithichip.def
+singularity build fithichip_11.0.sif fithichip_11.0.def
 ```
 
 ### Run command
@@ -53,7 +53,7 @@ You can pass either a relative or absolute path to your `config.txt` on the comm
 Example command to run:
 
 ```
-singularity run fithichip.sif path/to/config.txt
+singularity run fithichip_11.0.sif path/to/config.txt
 ```
 
 Read more about the config file on the FitHiChIP documentation: https://ay-lab.github.io/FitHiChIP/html/usage/configuration.html
@@ -63,7 +63,7 @@ Read more about the config file on the FitHiChIP documentation: https://ay-lab.g
 This will also report version info and tool paths/locations within the image:
 
 ```
-singularity test fithichip.sif
+singularity test fithichip_11.0.sif
 ```
 
 ### Help command
@@ -71,5 +71,5 @@ singularity test fithichip.sif
 The help will also report key details like tool locations and example commands:
 
 ```
-singularity run-help fithichip.sif
+singularity run-help fithichip_11.0.sif
 ```

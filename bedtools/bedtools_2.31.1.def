@@ -1,27 +1,23 @@
 Bootstrap: docker
-From: continuumio/miniconda3:23.5.2-0
-
-%help
-    Singularity container with bedtools 2.31.1 installed via bioconda.
+From: mambaorg/micromamba:2.3.0-debian12-slim
 
 %labels
     Author William KM Lai
-    Description "Container with bedtools from Bioconda"
-    Version "1.0"
+    Version 1.1.0
+    Software bedtools=2.31.1
+    Description "Minimal bedtools 2.31.1 container built via micromamba (conda-forge + bioconda)"
+    org.opencontainers.image.source "https://github.com/EpiGenomicsCode/EGC-containers"
 
-%post
-    # Add conda channels
-    conda config --add channels defaults
-    conda config --add channels bioconda
-    conda config --add channels conda-forge
+%help
+    Apptainer/Singularity container with bedtools v2.31.1 installed via micromamba.
 
-    # Install bedtools explicitly
-    conda install -y bedtools=2.31.1
-
-    # Clean up conda cache
-    conda clean -afy
+    Usage:
+      apptainer exec bedtools_2.31.1.sif bedtools --version
+      apptainer exec bedtools_2.31.1.sif bedtools intersect -a a.bed -b b.bed
+      apptainer run bedtools_2.31.1.sif intersect -a a.bed -b b.bed
 
 %environment
+    export MAMBA_ROOT_PREFIX=/opt/conda
     export PATH=/opt/conda/bin:$PATH
     export LC_ALL=C.UTF-8
     export LANG=C.UTF-8
@@ -29,13 +25,39 @@ From: continuumio/miniconda3:23.5.2-0
     unset PYTHONPATH
     unset LD_LIBRARY_PATH
 
+%post
+    set -e
+    export MAMBA_ROOT_PREFIX=/opt/conda
+    export PATH=/opt/conda/bin:$PATH
+
+    printf '%s\n' \
+        'channels:' \
+        '  - conda-forge' \
+        '  - bioconda' \
+        'channel_priority: strict' > /opt/conda/.condarc
+
+    micromamba install -y -n base \
+        -c conda-forge \
+        -c bioconda \
+        bedtools=2.31.1
+
+    micromamba clean --all --yes
+    rm -rf /opt/conda/pkgs
+    chmod -R a+rX /opt/conda
+
 %runscript
     exec bedtools "$@"
 
 %test
     set -e
+    export MAMBA_ROOT_PREFIX=/opt/conda
     export PATH=/opt/conda/bin:$PATH
     export LC_ALL=C.UTF-8
     unset PYTHONPATH LD_LIBRARY_PATH
     bedtools --version
-
+    bedtools_bin="$(command -v bedtools)"
+    if ldd "$bedtools_bin" 2>/dev/null | grep -q "not found"; then
+        echo "ERROR: Missing shared libraries for bedtools" >&2
+        ldd "$bedtools_bin" >&2
+        exit 1
+    fi

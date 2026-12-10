@@ -33,40 +33,40 @@ The container includes all command-line tools in the system `PATH`.
 
 ### Build Command
 ```
-singularity build rna-seq_toolkit.sif rna-seq_toolkit.def
+singularity build rnaseq_toolkit_1.0.sif rnaseq_toolkit_1.0.def
 ```
 
 ### Run command
 
 Example command to run STAR
 ```
-singularity exec rna-seq_toolkit.sif STAR
+singularity exec rnaseq_toolkit_1.0.sif STAR
 ```
 
 Example command to run STAR alignment with BAM indexing
 ```
-singularity exec rna-seq_toolkit.sif STAR --runThreadN 8 --genomeDir star_index \
+singularity exec rnaseq_toolkit_1.0.sif STAR --runThreadN 8 --genomeDir star_index \
      --readFilesIn reads_1.fq reads_2.fq \
      --outSAMtype BAM SortedByCoordinate \
      --outFileNamePrefix sample1_
 
-singularity exec rna-seq_toolkit.sif samtools index sample1_Aligned.sortedByCoord.out.bam
+singularity exec rnaseq_toolkit_1.0.sif samtools index sample1_Aligned.sortedByCoord.out.bam
 ```
 
 Example command to run Gene counting
 ```
-singularity exec rna-seq_toolkit.sif htseq-count -f bam -r pos -s no -t exon -i gene_id sample1_Aligned.sortedByCoord.out.bam annotation.gtf > counts_htseq.txt
+singularity exec rnaseq_toolkit_1.0.sif htseq-count -f bam -r pos -s no -t exon -i gene_id sample1_Aligned.sortedByCoord.out.bam annotation.gtf > counts_htseq.txt
 
-singularity exec rna-seq_toolkit.sif featureCounts -T 8 -t exon -g gene_id -a annotation.gtf -o counts_featureCounts.txt sample1_Aligned.sortedByCoord.out.bam
+singularity exec rnaseq_toolkit_1.0.sif featureCounts -T 8 -t exon -g gene_id -a annotation.gtf -o counts_featureCounts.txt sample1_Aligned.sortedByCoord.out.bam
 ```
 
 Example command to run Alignment-free quantification
 ```
-singularity exec rna-seq_toolkit.sif salmon quant -i transcript_index -l A \
+singularity exec rnaseq_toolkit_1.0.sif salmon quant -i transcript_index -l A \
               -1 reads_1.fq -2 reads_2.fq \
               -p 8 -o salmon_quant
 
-singularity exec rna-seq_toolkit.sif kallisto quant -i transcript_index.idx \
+singularity exec rnaseq_toolkit_1.0.sif kallisto quant -i transcript_index.idx \
                -o kallisto_quant -b 100 \
                reads_1.fq reads_2.fq
 ```

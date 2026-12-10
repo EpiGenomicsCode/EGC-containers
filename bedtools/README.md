@@ -1,11 +1,12 @@
 # bedtools 2.31.1 Singularity Container
 
-This repository contains a Singularity/Apptainer definition file for building a portable container with [bedtools](https://bedtools.readthedocs.io/en/latest/) **v2.31.1**, installed via [Bioconda](https://bioconda.github.io/).  
+This directory contains an Apptainer/Singularity definition file for building a minimal portable container with [bedtools](https://bedtools.readthedocs.io/en/latest/) **v2.31.1**, installed via `micromamba` (`conda-forge` + `bioconda`) on `mambaorg/micromamba:2.3.0-debian12-slim`.  
 The container includes all bedtools command-line subcommands (e.g., `bedtools intersect`, `bedtools closest`, `bedtools genomecov`) in the system `PATH`.
 
 ---
 
 ## Notes
+- **Base image:** `mambaorg/micromamba:2.3.0-debian12-slim` (strict `conda-forge` + `bioconda` channels; no Anaconda `defaults`)
 - **Pinned version:** bedtools v2.31.1
 - **Location:** bedtools binaries installed in `/opt/conda/bin`
 
@@ -14,22 +15,32 @@ The container includes all bedtools command-line subcommands (e.g., `bedtools in
 ## Building the Container
 
 ### Prerequisites
-- Singularity CE ≥ 3.6 **or** Apptainer ≥ 1.1
-- Internet access for downloading Miniconda and Bioconda packages
+- Apptainer ≥ 1.1 **or** Singularity CE ≥ 3.6
+- Internet access for downloading `mambaorg/micromamba` and Bioconda/conda-forge packages
 
 ### Build Command
-```
-singularity build bedtools_2.31.1.sif bedtools_2.31.1.def
+```bash
+apptainer build bedtools_2.31.1.sif bedtools_2.31.1.def
 ```
 
-### Run command
-
-Example command to run bedtools
+### Test Command
+```bash
+apptainer test bedtools_2.31.1.sif
 ```
-singularity exec bedtools_2.31.1.sif bedtools --version
+
+### Run Command
+
+Example command to check bedtools version
+```bash
+apptainer exec bedtools_2.31.1.sif bedtools --version
 ```
 
 Example command to run `bedtools intersect`
+```bash
+apptainer exec bedtools_2.31.1.sif bedtools intersect -a peaks.bed -b regions.bed > overlap.bed
 ```
-singularity exec bedtools_2.31.1.sif bedtools intersect -a peaks.bed -b regions.bed > overlap.bed
+
+Example command via `%runscript`
+```bash
+apptainer run bedtools_2.31.1.sif merge -i peaks.bed > merged.bed
 ```

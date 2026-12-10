@@ -7,9 +7,9 @@ From: ubuntu:22.04
 %help
     This container installs MEME Suite v5.5.8 via conda (bioconda).
     Usage:
-      singularity shell meme.sif
-      singularity exec meme.sif meme-chip -h
-      singularity run meme.sif
+      singularity shell meme_5.5.8.sif
+      singularity exec meme_5.5.8.sif meme-chip -h
+      singularity run meme_5.5.8.sif
 %environment
     export CONDA_DIR=/opt/conda
     export MEME_CONDA_ENV=meme

@@ -20,7 +20,7 @@ From: continuumio/miniconda3:23.5.2-0
         The CLI <path_to_config> may be relative or absolute, but all
         file/directory paths INSIDE the config file must be absolute paths:
 
-        singularity run fithichip.sif <path_to_config>
+        singularity run fithichip_11.0.sif <path_to_config>
 
 %environment
     export PATH="/usr/local/bin:/opt/conda/bin:/usr/local/bin/HiC-Pro_3.1.0/bin:/usr/local/bin/HiC-Pro_3.1.0/scripts:/opt/FitHiChIP:$PATH"
@@ -179,7 +179,7 @@ From: continuumio/miniconda3:23.5.2-0
         echo "FitHiChIP Singularity container"
         echo ""
         echo "Usage:"
-        echo "  singularity run fithichip.sif <path_to_config>"
+        echo "  singularity run fithichip_11.0.sif <path_to_config>"
         echo ""
         echo "  Note: All file/directory paths INSIDE the config file must use absolute paths."
         echo "  FitHiChIP is run from /opt/FitHiChIP as the working directory."

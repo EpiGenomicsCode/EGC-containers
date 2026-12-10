@@ -10,10 +10,10 @@ From: ubuntu:22.04
     manual CPAN installation issues.
 
     Usage:
-      singularity shell meme.sif
-      singularity exec meme.sif meme -p 4 input.fa -dna -oc output/
-      singularity exec meme.sif meme-chip -meme-p 4 -h
-      singularity run meme.sif
+      singularity shell meme_5.5.8_mpi.sif
+      singularity exec meme_5.5.8_mpi.sif meme -p 4 input.fa -dna -oc output/
+      singularity exec meme_5.5.8_mpi.sif meme-chip -meme-p 4 -h
+      singularity run meme_5.5.8_mpi.sif
 %environment
     export CONDA_DIR=/opt/conda
     export MEME_PREFIX=/opt/meme

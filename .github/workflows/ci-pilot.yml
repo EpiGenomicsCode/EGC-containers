@@ -1,0 +1,67 @@
+name: CI Pilot (bedtools)
+
+on:
+  push:
+    paths:
+      - "bedtools/**"
+      - "tests/**"
+      - "scripts/validate_defs.py"
+      - ".github/workflows/ci-pilot.yml"
+  pull_request:
+    paths:
+      - "bedtools/**"
+      - "tests/**"
+      - "scripts/validate_defs.py"
+      - ".github/workflows/ci-pilot.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint .def files & READMEs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate .def syntax, naming conventions, and READMEs
+        run: python3 scripts/validate_defs.py
+
+  pilot-bedtools:
+    name: Build & test bedtools (micromamba pilot)
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Apptainer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends software-properties-common
+          sudo add-apt-repository -y ppa:apptainer/ppa
+          sudo apt-get update
+          sudo apt-get install -y apptainer
+          apptainer --version
+
+      - name: Build bedtools_2.31.1.sif
+        run: |
+          sudo apptainer build bedtools_2.31.1.sif bedtools/bedtools_2.31.1.def
+          sudo chown "$(id -u):$(id -g)" bedtools_2.31.1.sif
+
+      - name: Report image size and labels
+        run: |
+          {
+            echo "## Pilot Build Summary: \`bedtools_2.31.1.sif\`"
+            echo ""
+            echo "**Image size:** $(du -h bedtools_2.31.1.sif | cut -f1)"
+            echo ""
+            echo '```text'
+            apptainer inspect --labels bedtools_2.31.1.sif
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run %test and toy-data functional tests
+        run: bash tests/test_bedtools.sh bedtools_2.31.1.sif

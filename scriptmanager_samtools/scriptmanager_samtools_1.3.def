@@ -5,9 +5,9 @@ From: bitnami/minideb:bookworm
     Singularity container with ScriptManager (v0.15), Samtools (1.21), and HTSlib (1.21: bgzip, tabix, htsfile).
 
     Usage:
-      singularity exec scriptmanager_samtools.sif samtools --version
-      singularity exec scriptmanager_samtools.sif scriptmanager -V
-      JAVA_OPTS="-Xmx4g" singularity exec scriptmanager_samtools.sif scriptmanager <subcommand> ...
+      singularity exec scriptmanager_samtools_1.3.sif samtools --version
+      singularity exec scriptmanager_samtools_1.3.sif scriptmanager -V
+      JAVA_OPTS="-Xmx4g" singularity exec scriptmanager_samtools_1.3.sif scriptmanager <subcommand> ...
 
 %labels
     Author Olivia Wen-Mei Lang
