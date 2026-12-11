@@ -27,9 +27,14 @@ These Slurm templates are tailored to the **University at Buffalo Center for Com
    - `$SLURMTMPDIR` maps to fast node-local `/scratch/<jobid>` storage and is automatically cleaned up when the job finishes.
    - Point high-I/O temp options (`STAR --outTmpDir`, `picard TMP_DIR=`, `samtools sort -T`) to `$SLURMTMPDIR` instead of `/tmp`.
 
-5. **Building `.sif` files for UB CCR**
-   - Apptainer builds are restricted on CCR login nodes, and unprivileged `--fakeroot` on compute nodes often fails on `%post` recipes using `apt-get` (`meme`, `fithichip`, `scriptmanager_samtools`).
-   - Build `.sif` images via **GitHub Actions CI** or on a local Linux machine with `sudo`, then transfer the tested `.sif` image to `/projects/academic/<your_group>/containers/`.
+5. **Pulling or building `.sif` files for UB CCR**
+   - **Recommended (pull pre-built `.sif` from GHCR):** On a compute node (or interactive Slurm job) with `APPTAINER_CACHEDIR` pointed to `$SLURMTMPDIR`, pull directly into your shared group container folder:
+     ```bash
+     APPTAINER_CACHEDIR="${SLURMTMPDIR}" apptainer pull \
+       "/projects/academic/${GROUP}/containers/bedtools_2.31.1.sif" \
+       oras://ghcr.io/epigenomicscode/egc-containers/bedtools:2.31.1
+     ```
+   - **Building from `.def`:** Apptainer builds are restricted on CCR login nodes, and unprivileged `--fakeroot` on compute nodes often fails on `%post` recipes using `apt-get` (`meme`, `fithichip`, `scriptmanager_samtools`). Build via **GitHub Actions CI** or on a local Linux machine with `sudo`, then transfer the tested `.sif` image to `/projects/academic/<your_group>/containers/`.
 
 ---
 

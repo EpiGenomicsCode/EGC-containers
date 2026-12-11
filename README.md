@@ -66,6 +66,14 @@ EGC-containers/
 ### Runtime Requirements
 - **Apptainer ≥ 1.1** (recommended) or **Singularity CE ≥ 3.6**. CLI subcommands (`build`, `test`, `exec`, `run`, `shell`, `inspect`) are interchangeable between `apptainer` and `singularity`.
 
+### Pulling Pre-Built Containers (GHCR)
+CI-verified `.sif` images are published to **GitHub Container Registry (`ghcr.io`)** via Apptainer's native `oras://` protocol (currently live for the `bedtools:2.31.1` pilot, with remaining containers rolling out next):
+
+```bash
+# Pull a pre-built container directly (no root or local build required)
+apptainer pull bedtools_2.31.1.sif oras://ghcr.io/epigenomicscode/egc-containers/bedtools:2.31.1
+```
+
 ### Building with `make` or `apptainer build`
 ```bash
 # List all available build targets

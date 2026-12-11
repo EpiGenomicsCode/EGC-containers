@@ -33,6 +33,9 @@ jobs:
     name: Build & test bedtools (micromamba pilot)
     needs: lint
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -68,3 +71,46 @@ jobs:
 
       - name: Run %test and toy-data functional tests
         run: bash tests/test_bedtools.sh bedtools_2.31.1.sif
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        if: github.event_name != 'pull_request'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          printf '%s\n' "$GHCR_TOKEN" | apptainer registry login \
+            --username "$GHCR_USER" \
+            --password-stdin \
+            oras://ghcr.io
+
+      - name: Push & round-trip verify bedtools_2.31.1.sif on GHCR
+        if: github.event_name != 'pull_request'
+        run: |
+          REPO_LC="$(printf '%s' "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          ORAS_URI="oras://ghcr.io/${REPO_LC}/bedtools:2.31.1"
+          SHA256="$(sha256sum bedtools_2.31.1.sif | awk '{print $1}')"
+
+          echo "Pushing bedtools_2.31.1.sif to ${ORAS_URI}"
+          apptainer push bedtools_2.31.1.sif "${ORAS_URI}"
+
+          echo "Verifying round-trip pull from ${ORAS_URI}"
+          VERIFY_DIR="$(mktemp -d)"
+          trap 'rm -rf "${VERIFY_DIR}"' EXIT
+          apptainer pull "${VERIFY_DIR}/bedtools_2.31.1.sif" "${ORAS_URI}"
+          PULLED_SHA256="$(sha256sum "${VERIFY_DIR}/bedtools_2.31.1.sif" | awk '{print $1}')"
+          if [ "${SHA256}" != "${PULLED_SHA256}" ]; then
+            echo "ERROR: Pulled SIF SHA256 (${PULLED_SHA256}) != pushed SIF SHA256 (${SHA256})" >&2
+            exit 1
+          fi
+          echo "Verified round-trip SHA256: ${SHA256}"
+
+          {
+            echo ""
+            echo "### GHCR Registry Artifact Published"
+            echo "- **ORAS URI:** \`${ORAS_URI}\`"
+            echo "- **SHA256:** \`${SHA256}\`"
+            echo "- **Download command:**"
+            echo '```bash'
+            echo "apptainer pull bedtools_2.31.1.sif ${ORAS_URI}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

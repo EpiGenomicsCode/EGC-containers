@@ -12,6 +12,15 @@ The container includes all bedtools command-line subcommands (e.g., `bedtools in
 
 ---
 
+## Pulling the Pre-Built Container (GHCR)
+
+Download the pre-built, CI-tested `.sif` directly from GitHub Container Registry without needing `root` or building locally:
+```bash
+apptainer pull bedtools_2.31.1.sif oras://ghcr.io/epigenomicscode/egc-containers/bedtools:2.31.1
+```
+
+---
+
 ## Building the Container
 
 ### Prerequisites
