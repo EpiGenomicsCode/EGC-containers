@@ -3,7 +3,11 @@ From: ubuntu:22.04
 %labels
     Author William KM Lai
     Version 1.0
-    Description "MEME Suite 5.5.8 container (source build with OpenMPI support)"
+    Software meme=5.5.8, openmpi=system
+    Description "MEME Suite 5.5.8 container (source build with OpenMPI parallel support)"
+    org.opencontainers.image.vendor "EpiGenomicsCode"
+    org.opencontainers.image.licenses "MIT"
+    org.opencontainers.image.source "https://github.com/EpiGenomicsCode/EGC-containers"
 %help
     This container builds MEME Suite v5.5.8 from source with OpenMPI
     parallel support. Perl dependencies are provided via conda to avoid

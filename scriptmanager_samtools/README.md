@@ -1,35 +1,56 @@
-## Singularity container `scriptmanager_samtools`
+# ScriptManager + Samtools Apptainer / Singularity Container
 
-This repository contains a Singularity/Apptainer definition file for building a portable container with samtools, htslib, and ScriptManager installed from source on a minimal OS (`bitnami/minideb:bookworm`).
+Portable container bundling [ScriptManager](https://github.com/CEGRcode/scriptmanager) (with Java), [samtools](https://www.htslib.org/), and [HTSlib](https://www.htslib.org/) (`bgzip`, `tabix`, `htsfile`) built from source on minimal Debian Bookworm (`bitnami/minideb:bookworm`), designed for both Slurm HPC jobs and [OSG / HTCondor](https://portal.osg-htc.org/documentation/htc_workloads/using_software/containers/) high-throughput workloads.
 
-Current included algorithms:
-- [samtools=1.21](https://www.htslib.org/)
-- [htslib=1.21](https://www.htslib.org/) (`bgzip`, `tabix`, `htsfile`)
-- [scriptmanager=0.15](https://github.com/CEGRcode/scriptmanager) (`default-jre`)
+Included upstream software:
+- [ScriptManager](https://github.com/CEGRcode/scriptmanager) (`v0.15`, `default-jre`)
+- [samtools](https://www.htslib.org/) (`v1.21`)
+- [HTSlib](https://www.htslib.org/) (`v1.21`: `bgzip`, `tabix`, `htsfile`)
 
 ---
-Future changes:
-- Reduce storage footprint: once binaries are compiled, could remove samtools and htslib source
+
+## Container Metadata
+
+- **Definition file:** [`scriptmanager_samtools_1.3.def`](scriptmanager_samtools_1.3.def)
+- **Output image:** `scriptmanager_samtools_1.3.sif`
+- **Base image:** `bitnami/minideb:bookworm`
+- **Install locations:**
+  - `scriptmanager` wrapper: `/usr/bin/scriptmanager` (JAR at `/opt/ScriptManager.jar`)
+  - `samtools`: `/opt/samtools/bin`
+  - `htslib` (`bgzip`, `tabix`, `htsfile`): `/opt/htslib/bin`
+
 ---
 
-We built a Singularity container with both ScriptManager (and Java) and [samtools](https://www.htslib.org/) for running the HTCondor jobs (plus unzip for unpackaging YEP downloads). Read more about using containers on OSG [here](https://portal.osg-htc.org/documentation/htc_workloads/using_software/containers/).
+## Building & Testing
 
-### Build Command
+```bash
+# Build the container image (requires root or --fakeroot with sufficient build RAM)
+apptainer build scriptmanager_samtools_1.3.sif scriptmanager_samtools_1.3.def
 
-```
-singularity build scriptmanager_samtools_1.3.sif scriptmanager_samtools_1.3.def
-```
-- Note: On shared HPC login nodes with strict memory limits (e.g., ROAR), build on a compute/interactive node with `--fakeroot` (if supported) or via an external builder such as [Sylabs Cloud](https://cloud.sylabs.io/).
-
-### Run command
-
-Example command to run samtools
-```
-singularity exec scriptmanager_samtools_1.3.sif samtools index INPUT.bam
+# Run built-in smoke tests and inspect labels
+apptainer test scriptmanager_samtools_1.3.sif
+apptainer inspect --labels scriptmanager_samtools_1.3.sif
 ```
 
-Example command to run scriptmanager (CLI commands automatically run in headless JVM mode; set `JAVA_OPTS` to customize JVM heap size)
+---
+
+## Usage Examples
+
+### Samtools & HTSlib
+```bash
+apptainer exec scriptmanager_samtools_1.3.sif samtools index INPUT.bam
+apptainer exec scriptmanager_samtools_1.3.sif bgzip -c INPUT.bed > INPUT.bed.gz
+apptainer exec scriptmanager_samtools_1.3.sif tabix -p bed INPUT.bed.gz
 ```
-singularity exec scriptmanager_samtools_1.3.sif scriptmanager coordinate-manipulation expand-bed INPUT.bed -c 1000 -o OUTPUT_1000bp.bed
-JAVA_OPTS="-Xmx4g" singularity exec scriptmanager_samtools_1.3.sif scriptmanager coordinate-manipulation expand-bed INPUT.bed -c 1000 -o OUTPUT_1000bp.bed
+
+### ScriptManager CLI
+CLI invocations automatically pass `-Djava.awt.headless=true` for headless HPC/HTCondor nodes (0-argument launches preserve Swing GUI support when X11 is available). Set `JAVA_OPTS` to control JVM heap memory:
+```bash
+# Default JVM heap
+apptainer exec scriptmanager_samtools_1.3.sif \
+    scriptmanager coordinate-manipulation expand-bed INPUT.bed -c 1000 -o OUTPUT_1000bp.bed
+
+# Custom JVM heap size
+JAVA_OPTS="-Xmx4g" apptainer exec scriptmanager_samtools_1.3.sif \
+    scriptmanager coordinate-manipulation expand-bed INPUT.bed -c 1000 -o OUTPUT_1000bp.bed
 ```

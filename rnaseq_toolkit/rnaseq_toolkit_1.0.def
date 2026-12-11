@@ -7,8 +7,12 @@ From: continuumio/miniconda3:23.5.2-0
 
 %labels
     Author William KM Lai
-    Version v1.0
-    Description "Singularity container with STAR (2.7.11b), samtools (1.21), HTSeq (2.0.9), featureCounts (subread 2.1.1), Salmon (1.10.3), Kallisto (0.51.1)"
+    Version 1.0
+    Software star=2.7.11b, samtools=1.21, htseq=2.0.9, subread=2.1.1, salmon=1.10.3, kallisto=0.51.1
+    Description "Apptainer/Singularity container with STAR (2.7.11b), samtools (1.21), HTSeq (2.0.9), featureCounts (subread 2.1.1), Salmon (1.10.3), and Kallisto (0.51.1)"
+    org.opencontainers.image.vendor "EpiGenomicsCode"
+    org.opencontainers.image.licenses "MIT"
+    org.opencontainers.image.source "https://github.com/EpiGenomicsCode/EGC-containers"
 
 %post
     # Configure conda channels

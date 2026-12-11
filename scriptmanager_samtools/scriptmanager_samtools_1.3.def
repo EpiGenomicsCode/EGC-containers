@@ -11,8 +11,12 @@ From: bitnami/minideb:bookworm
 
 %labels
     Author Olivia Wen-Mei Lang
-    Version v1.3
-    Description ScriptManager (v0.15) and Samtools (1.21) + HTSlib (1.21) (with htscodecs) on Bitnami Minideb
+    Version 1.3
+    Software scriptmanager=0.15, samtools=1.21, htslib=1.21
+    Description "ScriptManager (0.15), Samtools (1.21), and HTSlib (1.21) on Debian Bookworm (Bitnami Minideb)"
+    org.opencontainers.image.vendor "EpiGenomicsCode"
+    org.opencontainers.image.licenses "MIT"
+    org.opencontainers.image.source "https://github.com/EpiGenomicsCode/EGC-containers"
 
 %post
     set -e

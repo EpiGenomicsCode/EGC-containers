@@ -1,70 +1,52 @@
-# Aligner Toolkit Singularity Container
+# Aligner Toolkit Apptainer / Singularity Container
 
-This repository contains a Singularity/Apptainer definition file for building a portable container with most common NGS-aligners installed via [Bioconda](https://bioconda.github.io/).
-Current included algorithms:
-- [bowtie2](https://github.com/BenLangmead/bowtie2)
-- [bwa](https://github.com/lh3/bwa)
-- [minimap2](https://github.com/lh3/minimap2)
-- [star](https://github.com/alexdobin/STAR)
-- [samtools](https://www.htslib.org/)
-- [picard](https://broadinstitute.github.io/picard/)
+Portable container bundling the primary short- and long-read NGS aligners alongside `samtools` and `Picard` so multi-step alignment, sorting, indexing, and duplicate-marking pipelines run inside a single image.
 
-The container includes all command-line tools in the system `PATH`.
-
----
-
-## Notes
-- **Pinned version:**
-  - bowtie2 v2.5.4
-  - bwa v0.7.18
-  - minimap2 v2.28
-  - star v2.7.11b
-  - samtools v1.21
-  - picard v3.1.1
-- **Location:** Binaries installed in `/opt/conda/bin`
+Included upstream software:
+- [Bowtie2](https://github.com/BenLangmead/bowtie2) (`v2.5.4`)
+- [BWA](https://github.com/lh3/bwa) (`v0.7.18`)
+- [minimap2](https://github.com/lh3/minimap2) (`v2.28`)
+- [STAR](https://github.com/alexdobin/STAR) (`v2.7.11b`)
+- [samtools](https://www.htslib.org/) (`v1.21`)
+- [Picard](https://broadinstitute.github.io/picard/) (`v3.1.1`)
 
 ---
 
-## Building the Container
+## Container Metadata
 
-### Prerequisites
-- Singularity CE ≥ 3.6 **or** Apptainer ≥ 1.1
-- Internet access for downloading Miniconda and Bioconda packages
+- **Definition file:** [`aligner_toolkit_1.1.def`](aligner_toolkit_1.1.def)
+- **Output image:** `aligner_toolkit_1.1.sif`
+- **Base image:** `continuumio/miniconda3:23.5.2-0`
+- **Install location:** `/opt/conda/bin` (on `PATH`)
 
-### Build Command
-```
-singularity build aligner_toolkit_1.1.sif aligner_toolkit_1.1.def
-```
+---
 
-### Run command
+## Building & Testing
 
-Example command to run bowtie2
-```
-singularity exec aligner_toolkit_1.1.sif bowtie2
-```
+```bash
+# Build the container image
+apptainer build aligner_toolkit_1.1.sif aligner_toolkit_1.1.def
 
-Example command to run bwa
-```
-singularity exec aligner_toolkit_1.1.sif bwa
+# Run built-in smoke tests and inspect labels
+apptainer test aligner_toolkit_1.1.sif
+apptainer inspect --labels aligner_toolkit_1.1.sif
 ```
 
-Example command to run minimap2
-```
-singularity exec aligner_toolkit_1.1.sif minimap2
+---
+
+## Usage Examples
+
+### Individual Tool Invocations
+```bash
+apptainer exec aligner_toolkit_1.1.sif bowtie2 --version
+apptainer exec aligner_toolkit_1.1.sif bwa
+apptainer exec aligner_toolkit_1.1.sif minimap2 --version
+apptainer exec aligner_toolkit_1.1.sif STAR --version
+apptainer exec aligner_toolkit_1.1.sif samtools --version
 ```
 
-Example command to run STAR
-```
-singularity exec aligner_toolkit_1.1.sif STAR
-```
-
-Example command to run samtools
-```
-singularity exec aligner_toolkit_1.1.sif samtools
-```
-
-Example command to run picard MarkDuplicates
-```
+### Picard MarkDuplicates
+```bash
 apptainer exec aligner_toolkit_1.1.sif picard MarkDuplicates \
     I=sorted.bam \
     O=dedup.bam \
@@ -73,29 +55,26 @@ apptainer exec aligner_toolkit_1.1.sif picard MarkDuplicates \
     VALIDATION_STRINGENCY=SILENT
 ```
 
-Example command to run bowtie2 piping directly into samtools (call container multiple times)
-```
-singularity exec aligner_toolkit_1.1.sif \
-    bowtie2 -x ref/genome_index -1 reads_1.fq -2 reads_2.fq \
-    | singularity exec aligner_toolkit_1.1.sif samtools view -bS - \
-    | singularity exec aligner_toolkit_1.1.sif samtools sort -o aligned.sorted.bam
-```
-
-Example command to run bowtie2 piping directly into samtools (call container once)
-```
-singularity shell aligner_toolkit_1.1.sif
-bowtie2 -x ref/genome_index -1 reads_1.fq -2 reads_2.fq \
-  | samtools view -bS - \
-  | samtools sort -o aligned.sorted.bam
-samtools index aligned.sorted.bam
-exit
+### Piped Alignment & Deduplication in a Single Container Call
+```bash
+apptainer exec aligner_toolkit_1.1.sif bash -c '
+  bwa mem -t 8 ref.fa R1.fastq.gz R2.fastq.gz \
+    | samtools sort -@ 4 -o sorted.bam -
+  samtools index sorted.bam
+  picard MarkDuplicates \
+    I=sorted.bam \
+    O=dedup.bam \
+    M=dedup_metrics.txt \
+    CREATE_INDEX=true
+'
 ```
 
-Example command running container once
-```
-apptainer exec aligner_toolkit_1.1.sif bash -c "
-bwa mem ref.fa R1.fastq.gz R2.fastq.gz | \
-samtools sort -o sorted.bam -
-picard MarkDuplicates I=sorted.bam O=dedup.bam M=dedup_metrics.txt
-"
+### Interactive Piped Bowtie2 → Samtools Workflow
+```bash
+apptainer exec aligner_toolkit_1.1.sif bash -c '
+  bowtie2 -x ref/genome_index -1 reads_1.fq -2 reads_2.fq \
+    | samtools view -bS - \
+    | samtools sort -o aligned.sorted.bam -
+  samtools index aligned.sorted.bam
+'
 ```

@@ -3,7 +3,11 @@ From: ubuntu:22.04
 %labels
     Author William KM Lai
     Version 1.0
+    Software meme=5.5.8
     Description "MEME Suite 5.5.8 container (Bioconda install via Miniconda/mamba)"
+    org.opencontainers.image.vendor "EpiGenomicsCode"
+    org.opencontainers.image.licenses "MIT"
+    org.opencontainers.image.source "https://github.com/EpiGenomicsCode/EGC-containers"
 %help
     This container installs MEME Suite v5.5.8 via conda (bioconda).
     Usage:

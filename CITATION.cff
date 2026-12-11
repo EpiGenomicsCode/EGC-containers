@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+title: "EGC-containers: Version-pinned Apptainer/Singularity container recipes for functional genomics"
+message: "If you use these container definitions or pre-built images in published research, please cite this repository alongside the underlying bioinformatics software."
+type: software
+authors:
+  - family-names: Lai
+    given-names: William KM
+    affiliation: "University at Buffalo"
+  - family-names: Lang
+    given-names: Olivia Wen-Mei
+repository-code: "https://github.com/EpiGenomicsCode/EGC-containers"
+url: "https://github.com/EpiGenomicsCode/EGC-containers"
+license: MIT
+keywords:
+  - epigenomics
+  - functional-genomics
+  - apptainer
+  - singularity
+  - containers
+  - bioinformatics
+  - chip-exo
+  - rna-seq
+  - hichip
+  - hpc

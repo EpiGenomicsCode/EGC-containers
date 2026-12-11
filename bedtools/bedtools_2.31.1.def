@@ -6,6 +6,8 @@ From: mambaorg/micromamba:2.3.0-debian12-slim
     Version 1.1.0
     Software bedtools=2.31.1
     Description "Minimal bedtools 2.31.1 container built via micromamba (conda-forge + bioconda)"
+    org.opencontainers.image.vendor "EpiGenomicsCode"
+    org.opencontainers.image.licenses "MIT"
     org.opencontainers.image.source "https://github.com/EpiGenomicsCode/EGC-containers"
 
 %help

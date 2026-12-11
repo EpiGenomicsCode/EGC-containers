@@ -45,6 +45,8 @@ Include at minimum:
     Version 1.0.0
     Software tool1=1.2.3, tool2=4.5.6
     Description "Concise summary of container purpose and build method"
+    org.opencontainers.image.vendor "EpiGenomicsCode"
+    org.opencontainers.image.licenses "MIT"
     org.opencontainers.image.source "https://github.com/EpiGenomicsCode/EGC-containers"
 ```
 

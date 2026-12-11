@@ -1,0 +1,53 @@
+name: Bug Report
+description: Report a container build failure, runtime error, or documentation issue
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: container
+    attributes:
+      label: Container & Version
+      description: Which `.def` or `.sif` file is affected?
+      placeholder: "e.g., meme/meme_5.5.8_mpi.def or bedtools_2.31.1.sif"
+    validations:
+      required: true
+
+  - type: input
+    id: runtime
+    attributes:
+      label: Apptainer / Singularity Version
+      description: Output of `apptainer --version` or `singularity --version`
+      placeholder: "e.g., apptainer version 1.4.5"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Execution Environment
+      options:
+        - UB CCR (ub-hpc Slurm)
+        - OSG / HTCondor
+        - Other HPC Slurm cluster
+        - Local Linux workstation / VM
+        - GitHub Actions CI
+    validations:
+      required: true
+
+  - type: textarea
+    id: command
+    attributes:
+      label: Command Run
+      description: Exact build or execution command (including `--bind` flags or Slurm directives)
+      render: bash
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error Output / Logs
+      description: Paste the relevant error message or log snippet
+      render: text
+    validations:
+      required: true

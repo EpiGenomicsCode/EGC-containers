@@ -2,9 +2,13 @@ Bootstrap: docker
 From: continuumio/miniconda3:23.5.2-0
 
 %labels
-    Author          "Olivia Lang"
-    Version         "FitHiChIP-11.0_HiCPro-3.1.0"
-    Description     "FitHiChIP + HiC-Pro via continuumio/miniconda3:23.5.2-0"
+    Author "Olivia Wen-Mei Lang"
+    Version 1.0
+    Software FitHiChIP=11.0, HiC-Pro=3.1.0, python=3.11
+    Description "Apptainer/Singularity container with FitHiChIP (11.0) and HiC-Pro (3.1.0)"
+    org.opencontainers.image.vendor "EpiGenomicsCode"
+    org.opencontainers.image.licenses "MIT"
+    org.opencontainers.image.source "https://github.com/EpiGenomicsCode/EGC-containers"
 
 %help
     Singularity container for FitHiChIP, built on the official Miniconda3 base image.

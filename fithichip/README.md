@@ -1,75 +1,57 @@
-# FitHiChIP (v11.0) Singularity Container
+# FitHiChIP 11.0 Apptainer / Singularity Container
 
-This repository contains a Singularity/Apptainer definition file for building a portable container with [FitHiChIP](https://ay-lab.github.io/FitHiChIP/html/index.html) **v 11.0**.
+Portable container packaging [FitHiChIP](https://ay-lab.github.io/FitHiChIP/html/index.html) **v11.0** together with [HiC-Pro](https://nservant.github.io/HiC-Pro/) **v3.1.0** and all required Python, R, Bioconductor, and command-line genomics dependencies (`bowtie2`, `samtools`, `bedtools`, `macs2`, `cooler`, `hic-straw`, `iced`, `ucsc-bedtobigbed`, `GenomicRanges`, `edgeR`).
 
-The dependency collection is large and spans several languages and libraries so the install was kind of a pain, even when using conda. Luckily, this container **should** make things easier (I'm so very sorry if it doesn't).
-
-The container includes all dependency command-line tools (e.g., `HiC-Pro`, `bowtie2`, `samtools`, `bedtools`, `macs2`, the number of python/R packages, etc.) in the system `PATH` if you would like to try to double dip for the other genomics tools (can't guarantee it will work as you expect). Everything was hard versioned as much as possible for future-proofing reasons.
-
-Related links:
-- FitHiChIP docs: https://ay-lab.github.io/FitHiChIP/html/index.html
-- FitHiChIP Github: https://github.com/ay-lab/FitHiChIP
-- HiC-Pro docs: https://nservant.github.io/HiC-Pro/
-- HiC-Pro Github: https://github.com/nservant/HiC-Pro
+Upstream documentation:
+- [FitHiChIP Documentation](https://ay-lab.github.io/FitHiChIP/html/index.html) & [GitHub](https://github.com/ay-lab/FitHiChIP)
+- [HiC-Pro Documentation](https://nservant.github.io/HiC-Pro/) & [GitHub](https://github.com/nservant/HiC-Pro)
 
 ---
 
-## Notes
+## Container Metadata
 
-- **Pinned versions:** FitHiChIP v11.0, HiC-Pro v3.1.0, Python 3.11
-- **Locations:**
+- **Definition file:** [`fithichip_11.0.def`](fithichip_11.0.def)
+- **Output image:** `fithichip_11.0.sif` (~1.4 GB)
+- **Base image:** `continuumio/miniconda3:23.5.2-0`
+- **Pinned primary software:** `FitHiChIP=11.0`, `HiC-Pro=3.1.0`, `python=3.11`
+- **Install locations:**
   - FitHiChIP: `/opt/FitHiChIP`
   - HiC-Pro: `/usr/local/bin/HiC-Pro_3.1.0`
   - Conda binaries (`bowtie2`, `samtools`, `bedtools`, `macs2`, `cooler`, `R`, etc.): `/opt/conda/bin`
-  - R libraries: `/opt/R_libs`
-- FitHiChIP performance notes on the tool itself:
-    - the tool itself is a massive memory hog for the first few minutes (Olivia's data reached +50GB on hg38) and then drops down to near-zero for the rest of the hours of runtime
-    - allow for a long run time so run it in the background or detachable session
-    - at some point, we might consider actually making some PRs to fix some easy performance improvements that would have a massive impact on runtime
+  - R/Bioconductor libraries: `/opt/R_libs`
 
 ---
 
-## Building the Container
+## Operational Notes
 
-### Prerequisites
+- **Peak memory usage:** FitHiChIP exhibits a sharp initial memory spike (`>50 GB` RAM observed on `hg38` datasets during the first few minutes) before memory consumption drops substantially for the remainder of the run. Request sufficient `--mem` in your Slurm script accordingly.
+- **Runtime:** Full genome-wide runs can take several hours; execute inside a batch job or detachable session.
+- **Paths inside `config.txt`:** The CLI path to `config.txt` may be relative or absolute (resolved automatically by `%runscript`), **but all file and directory paths *inside* `config.txt`** (e.g., `ValidPairs`, `PeakFile`, `OutDir`, `ChrSizeFile`) **must be absolute paths**, because FitHiChIP executes from `/opt/FitHiChIP` inside the read-only image. Bind-mount (`--bind`) any host directories referenced in `config.txt` that fall outside your default bind paths.
 
-- Container was tested on Apptainer version `1.4.5-3.el8`
-- Internet access for downloading Miniconda and Bioconda packages (speeds up build and is more robust to updates)
+---
 
+## Building & Testing
 
-### Build Command
+Tested with Apptainer `1.4.5` (allow ~20 minutes when building CRAN/Bioconductor packages from source):
+```bash
+# Build the container image
+apptainer build fithichip_11.0.sif fithichip_11.0.def
 
-- Size of built `.sif` is ~1.4G
-- Allow for ~20min minutes to build on [Sylabs](https://sylabs.io/singularity/)
+# Run built-in smoke tests (checks CLI tools, HiC-Pro internals, Python modules, and R packages)
+apptainer test fithichip_11.0.sif
 
-```
-singularity build fithichip_11.0.sif fithichip_11.0.def
-```
-
-### Run command
-
-You can pass either a relative or absolute path to your `config.txt` on the command line (the container resolves it before changing directories into `/opt/FitHiChIP`). However, all input and output paths **inside** `config.txt` (e.g., `ValidPairs`, `PeakFile`, `OutDir`, `ChrSizeFile`) **must be absolute paths**, because FitHiChIP executes from `/opt/FitHiChIP` inside the read-only image. Remember to bind-mount (`--bind`) any host directories referenced in `config.txt` that are outside your default Singularity/Apptainer bind paths.
-
-Example command to run:
-
-```
-singularity run fithichip_11.0.sif path/to/config.txt
+# Inspect metadata labels and built-in help
+apptainer inspect --labels fithichip_11.0.sif
+apptainer run-help fithichip_11.0.sif
 ```
 
-Read more about the config file on the FitHiChIP documentation: https://ay-lab.github.io/FitHiChIP/html/usage/configuration.html
+---
 
-### Test command
+## Usage Examples
 
-This will also report version info and tool paths/locations within the image:
-
+```bash
+# Run FitHiChIP with a configuration file (see FitHiChIP configuration docs for format details)
+apptainer run --bind /projects/academic/<your_group> fithichip_11.0.sif path/to/config.txt
 ```
-singularity test fithichip_11.0.sif
-```
 
-### Help command
-
-The help will also report key details like tool locations and example commands:
-
-```
-singularity run-help fithichip_11.0.sif
-```
+See the [FitHiChIP Configuration Guide](https://ay-lab.github.io/FitHiChIP/html/usage/configuration.html) for configuration file parameters.

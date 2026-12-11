@@ -1,2 +1,9 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Explicitly mark binary assets so Git never modifies line endings
+*.jpg binary
+*.jpeg binary
+*.png binary
+*.sif binary
+*.gz binary

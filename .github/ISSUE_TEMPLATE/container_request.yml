@@ -1,0 +1,32 @@
+name: Container / Tool Request
+description: Request a new container recipe, toolkit addition, or software version upgrade
+title: "[Request]: "
+labels: ["enhancement"]
+body:
+  - type: input
+    id: software
+    attributes:
+      label: Requested Software & Version(s)
+      description: Upstream tool name(s), desired version(s), and homepage/Bioconda URL
+      placeholder: "e.g., macs3=3.0.2 (https://github.com/macs3-project/MACS)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: target
+    attributes:
+      label: Container Type
+      options:
+        - New standalone container
+        - New multi-tool workflow bundle
+        - Add to or upgrade an existing container
+    validations:
+      required: true
+
+  - type: textarea
+    id: use_case
+    attributes:
+      label: Assay / Workflow Use Case
+      description: Briefly describe how this tool fits into EGC genomics workflows (and whether MPI, GPU, or R/Bioconductor dependencies are required)
+    validations:
+      required: true

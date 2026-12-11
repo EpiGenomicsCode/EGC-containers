@@ -1,14 +1,17 @@
-# bedtools 2.31.1 Singularity Container
+# bedtools 2.31.1 Apptainer / Singularity Container
 
-This directory contains an Apptainer/Singularity definition file for building a minimal portable container with [bedtools](https://bedtools.readthedocs.io/en/latest/) **v2.31.1**, installed via `micromamba` (`conda-forge` + `bioconda`) on `mambaorg/micromamba:2.3.0-debian12-slim`.  
-The container includes all bedtools command-line subcommands (e.g., `bedtools intersect`, `bedtools closest`, `bedtools genomecov`) in the system `PATH`.
+Minimal, portable container packaging [bedtools](https://bedtools.readthedocs.io/en/latest/) **v2.31.1** via `micromamba` (`conda-forge` + `bioconda`) with all `bedtools` command-line subcommands (`intersect`, `merge`, `closest`, `genomecov`, etc.) on `PATH`.
 
 ---
 
-## Notes
-- **Base image:** `mambaorg/micromamba:2.3.0-debian12-slim` (strict `conda-forge` + `bioconda` channels; no Anaconda `defaults`)
-- **Pinned version:** bedtools v2.31.1
-- **Location:** bedtools binaries installed in `/opt/conda/bin`
+## Container Metadata
+
+- **Definition file:** [`bedtools_2.31.1.def`](bedtools_2.31.1.def)
+- **Output image:** `bedtools_2.31.1.sif`
+- **GHCR URI:** `oras://ghcr.io/epigenomicscode/egc-containers/bedtools:2.31.1`
+- **Base image:** `mambaorg/micromamba:2.3.0-debian12-slim` (strict `conda-forge` + `bioconda` channels)
+- **Pinned software:** `bedtools=2.31.1`
+- **Install location:** `/opt/conda/bin` (on `PATH`)
 
 ---
 
@@ -21,35 +24,28 @@ apptainer pull bedtools_2.31.1.sif oras://ghcr.io/epigenomicscode/egc-containers
 
 ---
 
-## Building the Container
+## Building & Testing
 
-### Prerequisites
-- Apptainer ≥ 1.1 **or** Singularity CE ≥ 3.6
-- Internet access for downloading `mambaorg/micromamba` and Bioconda/conda-forge packages
-
-### Build Command
 ```bash
+# Build from the definition file
 apptainer build bedtools_2.31.1.sif bedtools_2.31.1.def
-```
 
-### Test Command
-```bash
+# Run built-in smoke tests and inspect labels
 apptainer test bedtools_2.31.1.sif
+apptainer inspect --labels bedtools_2.31.1.sif
 ```
 
-### Run Command
+---
 
-Example command to check bedtools version
+## Usage Examples
+
 ```bash
+# Check version
 apptainer exec bedtools_2.31.1.sif bedtools --version
-```
 
-Example command to run `bedtools intersect`
-```bash
+# Intersect two BED files
 apptainer exec bedtools_2.31.1.sif bedtools intersect -a peaks.bed -b regions.bed > overlap.bed
-```
 
-Example command via `%runscript`
-```bash
+# Invoke bedtools directly via %runscript
 apptainer run bedtools_2.31.1.sif merge -i peaks.bed > merged.bed
 ```

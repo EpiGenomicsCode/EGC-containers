@@ -6,8 +6,12 @@ From: continuumio/miniconda3:23.5.2-0
 
 %labels
     Author William KM Lai
-    Version v1.0
-    Description "Singularity container with bowtie2 from bioconda"
+    Version 1.0
+    Software bowtie2=2.5.4
+    Description "Apptainer/Singularity container with Bowtie2 (2.5.4) from Bioconda"
+    org.opencontainers.image.vendor "EpiGenomicsCode"
+    org.opencontainers.image.licenses "MIT"
+    org.opencontainers.image.source "https://github.com/EpiGenomicsCode/EGC-containers"
 
 %post
     # Configure conda channels

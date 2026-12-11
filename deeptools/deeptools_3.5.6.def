@@ -25,8 +25,12 @@ From: continuumio/miniconda3:23.5.2-0
 
 %labels
     Author William KM Lai
-    Version v1.0
-    Description "Singularity container with deepTools (3.5.6)"
+    Version 1.0
+    Software deeptools=3.5.6
+    Description "Apptainer/Singularity container with deepTools (3.5.6) from Bioconda"
+    org.opencontainers.image.vendor "EpiGenomicsCode"
+    org.opencontainers.image.licenses "MIT"
+    org.opencontainers.image.source "https://github.com/EpiGenomicsCode/EGC-containers"
 
 %post
     # Configure conda channels

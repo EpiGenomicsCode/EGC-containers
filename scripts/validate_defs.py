@@ -8,6 +8,15 @@ import subprocess
 import sys
 
 REQUIRED_SECTIONS = ["%labels", "%help", "%environment", "%post", "%runscript", "%test"]
+REQUIRED_LABELS = [
+    "Author",
+    "Version",
+    "Software",
+    "Description",
+    "org.opencontainers.image.vendor",
+    "org.opencontainers.image.licenses",
+    "org.opencontainers.image.source",
+]
 SHELL_SECTIONS = ["%environment", "%post", "%runscript", "%test"]
 LOWER_SNAKE_RE = re.compile(r"^[a-z0-9]+(?:_[a-z0-9]+)*$")
 
@@ -75,6 +84,15 @@ def main() -> int:
         for sec in REQUIRED_SECTIONS:
             if sec not in sections:
                 errors.append(f"{path}: missing required section {sec}")
+
+        label_keys = set()
+        for line in sections.get("%labels", []):
+            stripped = line.strip()
+            if stripped and not stripped.startswith("#"):
+                label_keys.add(stripped.split()[0])
+        for key in REQUIRED_LABELS:
+            if key not in label_keys:
+                errors.append(f"{path}: %labels missing required key '{key}'")
 
         for sec in SHELL_SECTIONS:
             if sec not in sections:

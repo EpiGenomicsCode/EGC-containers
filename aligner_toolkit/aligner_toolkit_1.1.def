@@ -6,8 +6,12 @@ From: continuumio/miniconda3:23.5.2-0
 
 %labels
     Author William KM Lai
-    Version v1.1
-    Description "Singularity container with bowtie2 (2.5.4), samtools (1.21), bwa (0.7.18), minimap2 (2.28), STAR (2.7.11b), and picard (3.1.1)"
+    Version 1.1
+    Software bowtie2=2.5.4, samtools=1.21, bwa=0.7.18, minimap2=2.28, star=2.7.11b, picard=3.1.1
+    Description "Apptainer/Singularity container with bowtie2 (2.5.4), samtools (1.21), bwa (0.7.18), minimap2 (2.28), STAR (2.7.11b), and picard (3.1.1)"
+    org.opencontainers.image.vendor "EpiGenomicsCode"
+    org.opencontainers.image.licenses "MIT"
+    org.opencontainers.image.source "https://github.com/EpiGenomicsCode/EGC-containers"
 
 %post
     # Configure conda channels
