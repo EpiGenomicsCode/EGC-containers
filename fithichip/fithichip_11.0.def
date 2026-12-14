@@ -1,17 +1,140 @@
 Bootstrap: docker
-From: continuumio/miniconda3:23.5.2-0
+From: mambaorg/micromamba:2.3.0-debian12-slim
+Stage: builder
+
+%post
+    set -e
+    export DEBIAN_FRONTEND=noninteractive
+    export MAMBA_ROOT_PREFIX=/opt/conda
+    export PATH="/opt/conda/bin:$PATH"
+    export LC_ALL=C.UTF-8
+    export LANG=C.UTF-8
+
+    # Build-only system dependencies (stripped in Stage 2 runtime)
+    apt-get update -y && apt-get install -y --no-install-recommends \
+        build-essential \
+        ca-certificates \
+        git \
+        make \
+        unzip \
+        && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+    # Flexible priority avoids conflicts across mixed Python/R/Bioconductor stacks
+    printf '%s\n' \
+        'channels:' \
+        '  - conda-forge' \
+        '  - bioconda' \
+        'channel_priority: flexible' > /opt/conda/.condarc
+
+    # Single micromamba solve for all CLI tools, Python 3.11 libs, and R 4.3 + Bioconductor packages
+    micromamba install -y -n base \
+        -c conda-forge \
+        -c bioconda \
+        python=3.11 \
+        "setuptools<80" \
+        "numpy<2" \
+        bedtools=2.31.1 \
+        bowtie2=2.5.4 \
+        samtools=1.21 \
+        htslib=1.21 \
+        macs2=2.2.9.1 \
+        bx-python \
+        cooler \
+        hic-straw \
+        iced \
+        networkx \
+        pysam \
+        scipy \
+        ucsc-bedtobigbed \
+        r-base=4.3 \
+        r-optparse \
+        r-ggplot2 \
+        r-data.table \
+        r-fdrtool \
+        r-plyr \
+        r-dplyr \
+        bioconductor-genomicranges \
+        bioconductor-edger
+
+    {
+        echo "# Source-built and cloned repositories"
+        echo "FitHiChIP 11.0 (https://github.com/ay-lab/FitHiChIP)"
+        echo "HiC-Pro 3.1.0 (https://github.com/nservant/HiC-Pro)"
+        echo ""
+        echo "# Conda/micromamba packages"
+        micromamba list -n base
+    } > /opt/egc-manifest.txt
+
+    micromamba clean --all --yes
+    rm -rf /opt/conda/pkgs
+
+    # Build HiC-Pro v3.1.0 from source into /usr/local/bin/HiC-Pro_3.1.0
+    git clone --branch v3.1.0 --depth 1 https://github.com/nservant/HiC-Pro.git /tmp/HiC-Pro
+    cd /tmp/HiC-Pro
+    CONDA_BIN=/opt/conda/bin
+    sed -i "s|BOWTIE2_PATH =.*|BOWTIE2_PATH = ${CONDA_BIN}|"   config-install.txt
+    sed -i "s|SAMTOOLS_PATH =.*|SAMTOOLS_PATH = ${CONDA_BIN}|" config-install.txt
+    sed -i "s|PYTHON_PATH =.*|PYTHON_PATH = ${CONDA_BIN}|"     config-install.txt
+    sed -i "s|R_PATH =.*|R_PATH = ${CONDA_BIN}|"               config-install.txt
+    make configure
+    make CONFIG_SYS=config-install.txt install
+    rm -rf /tmp/HiC-Pro
+
+    # Clone FitHiChIP 11.0 and strip .git metadata
+    git clone --branch 11.0 --depth 1 https://github.com/ay-lab/FitHiChIP.git /opt/FitHiChIP
+    rm -rf /opt/FitHiChIP/.git
+    chmod -R a+rx /opt/FitHiChIP/*.sh 2>/dev/null || true
+
+    # Inline UCSC interact.as AutoSql schema so builds do not depend on live UCSC availability
+    printf '%s\n' \
+        'table interact' \
+        '"Interaction between two regions"' \
+        '    (' \
+        '    string chrom;      "Chromosome (or contig, scaffold, etc.). For interchromosomal, use 2 records"' \
+        '    uint chromStart;   "Start position of lower region. For interchromosomal, set to chromStart of this region"' \
+        '    uint chromEnd;     "End position of upper region. For interchromosomal, set to chromEnd of this region"' \
+        '    string name;       "Name of item, for display.  Usually '\''sourceName/targetName'\'' or empty"' \
+        '    uint score;        "Score from 0-1000."' \
+        '    double value;      "Strength of interaction or other data value. Typically basis for score"' \
+        '    string exp;        "Experiment name (metadata for filtering). Use . if not applicable"' \
+        '    string color;      "Item color.  Specified as r,g,b or hexadecimal #RRGGBB or html color name, as in //www.w3.org/TR/css3-color/#html4."' \
+        '    string sourceChrom;  "Chromosome of source region (directional) or lower region. For non-directional interchromosomal, chrom of this region."' \
+        '    uint sourceStart;  "Start position source/lower/this region"' \
+        '    uint sourceEnd;    "End position in chromosome of source/lower/this region"' \
+        '    string sourceName;  "Identifier of source/lower/this region"' \
+        '    string sourceStrand; "Orientation of source/lower/this region: + or -.  Use . if not applicable"' \
+        '    string targetChrom; "Chromosome of target region (directional) or upper region. For non-directional interchromosomal, chrom of other region"' \
+        '    uint targetStart;  "Start position in chromosome of target/upper/this region"' \
+        '    uint targetEnd;    "End position in chromosome of target/upper/this region"' \
+        '    string targetName; "Identifier of target/upper/this region"' \
+        '    string targetStrand; "Orientation of target/upper/this region: + or -.  Use . if not applicable"' \
+        '    )' > /opt/FitHiChIP/interact.as
+
+    chmod -R a+rX /opt/conda /usr/local/bin/HiC-Pro_3.1.0 /opt/FitHiChIP
+    chmod a+r /opt/egc-manifest.txt
+
+Bootstrap: docker
+From: mambaorg/micromamba:2.3.0-debian12-slim
+Stage: runtime
+
+%files from builder
+    /opt/conda /opt/conda
+    /usr/local/bin/HiC-Pro_3.1.0 /usr/local/bin/HiC-Pro_3.1.0
+    /opt/FitHiChIP /opt/FitHiChIP
+    /opt/egc-manifest.txt /opt/egc-manifest.txt
 
 %labels
     Author "Olivia Wen-Mei Lang"
-    Version 1.0
+    Version 1.1.0
     Software FitHiChIP=11.0, HiC-Pro=3.1.0, python=3.11
-    Description "Apptainer/Singularity container with FitHiChIP (11.0) and HiC-Pro (3.1.0)"
+    Description "Multi-stage FitHiChIP (11.0) and HiC-Pro (3.1.0) container built via micromamba"
     org.opencontainers.image.vendor "EpiGenomicsCode"
     org.opencontainers.image.licenses "MIT"
     org.opencontainers.image.source "https://github.com/EpiGenomicsCode/EGC-containers"
 
 %help
-    Singularity container for FitHiChIP, built on the official Miniconda3 base image.
+    Multi-stage Apptainer/Singularity container for FitHiChIP (11.0) and HiC-Pro (3.1.0),
+    built via micromamba on Debian 12 slim.
 
     Tool install locations:
         conda env   : /opt/conda
@@ -24,166 +147,49 @@ From: continuumio/miniconda3:23.5.2-0
         The CLI <path_to_config> may be relative or absolute, but all
         file/directory paths INSIDE the config file must be absolute paths:
 
-        singularity run fithichip_11.0.sif <path_to_config>
+        apptainer run fithichip_11.0.sif <path_to_config>
 
 %environment
+    export MAMBA_ROOT_PREFIX=/opt/conda
     export PATH="/usr/local/bin:/opt/conda/bin:/usr/local/bin/HiC-Pro_3.1.0/bin:/usr/local/bin/HiC-Pro_3.1.0/scripts:/opt/FitHiChIP:$PATH"
-    export R_LIBS_SITE="/opt/R_libs"
+    export R_LIBS_SITE="/opt/conda/lib/R/library"
     export R_PROFILE_USER="/dev/null"
     export R_ENVIRON_USER="/dev/null"
     export R_LIBS_USER="/nonexistent"
     export PYTHONNOUSERSITE=1
-    export LC_ALL=C
-    export LANG=C
+    export LC_ALL=C.UTF-8
+    export LANG=C.UTF-8
     unset PYTHONPATH
     unset LD_LIBRARY_PATH
     unset PERL5LIB
     unset PERL_LOCAL_LIB_ROOT
 
 %post
+    set -e
     export DEBIAN_FRONTEND=noninteractive
-    export LC_ALL=C
-    export LANG=C
-    export PATH="/opt/conda/bin:$PATH"
 
-    # -----------------------------------------------------------------------
-    # 1. System packages — only what conda cannot provide
-    #    git for cloning, build-essential + make for HiC-Pro compilation
-    # -----------------------------------------------------------------------
-    apt-get update -y
-    apt-get install -y --no-install-recommends \
+    apt-get update -y && apt-get install -y --no-install-recommends \
         bc \
-        build-essential \
-        git \
-        make \
-        unzip
-    apt-get clean
-    rm -rf /var/lib/apt/lists/*
+        ca-certificates \
+        libstdc++6 \
+        procps \
+        unzip \
+        && apt-get clean && rm -rf /var/lib/apt/lists/*
 
-    # -----------------------------------------------------------------------
-    # 2. Configure conda channels
-    #    flexible priority avoids unsolvable environments when mixing
-    #    bioconda and conda-forge packages
-    # -----------------------------------------------------------------------
-    conda config --add channels defaults
-    conda config --add channels bioconda
-    conda config --add channels conda-forge
-    conda config --set channel_priority flexible
-
-    # -----------------------------------------------------------------------
-    # 3. All tools and Python libraries in a single conda solve
-    #    python=3.11 required; all HiC-Pro Python deps installed here:
-    #    bx-python, scipy, pysam, iced (checked by check_pythonlib.py)
-    #    hic-straw is the bioconda package name for hicstraw
-    # -----------------------------------------------------------------------
-    conda install --yes \
-        python=3.11 \
-        bedtools \
-        bowtie2 \
-        bx-python \
-        cooler \
-        hic-straw \
-        iced \
-        macs2 \
-        networkx \
-        pysam \
-        r-base \
-        r-plyr \
-        samtools \
-        scipy \
-        ucsc-bedtobigbed
-    conda clean --all --yes
-
-    # -----------------------------------------------------------------------
-    # 4. R packages
-    # -----------------------------------------------------------------------
-    mkdir -p /opt/R_libs
-    export R_LIBS_SITE=/opt/R_libs
-
-    # CRAN packages required by FitHiChIP
-    Rscript -e '
-        options(repos = c(CRAN = "https://cloud.r-project.org"))
-        install.packages(
-            c("optparse", "ggplot2", "data.table", "splines",
-              "fdrtool", "plyr", "dplyr"),
-            lib = "/opt/R_libs",
-            Ncpus = parallel::detectCores()
-        )
-    '
-
-    # Bioconductor packages for differential loop analysis
-    Rscript -e '
-        options(repos = c(CRAN = "https://cloud.r-project.org"))
-        install.packages("BiocManager", lib = "/opt/R_libs")
-        library(BiocManager, lib.loc = "/opt/R_libs")
-        BiocManager::install(
-            c("GenomicRanges", "edgeR"),
-            lib = "/opt/R_libs",
-            ask = FALSE,
-            update = FALSE
-        )
-    '
-
-    # -----------------------------------------------------------------------
-    # 5. Fix conda which function
-    #    conda init defines a shell function named 'which' that shadows the
-    #    system binary. Unset it in /etc/bash.bashrc so it is removed for all
-    #    bash shells at both build time and runtime.
-    # -----------------------------------------------------------------------
+    # Ensure interactive bash shells preserve R library isolation and clean 'which'
     echo "unset -f which 2>/dev/null || true" >> /etc/bash.bashrc
-
-    # -----------------------------------------------------------------------
-    # 6. HiC-Pro
-    #    The continuumio base image provides conda at /opt/conda — no symlink needed.
-    #    HiC-Pro default install prefix produces the tree at /usr/local/bin/HiC-Pro_3.1.0/
-    # -----------------------------------------------------------------------
-    # Clone into a separate source dir; make install copies built files to
-    # the default PREFIX (/usr/local/bin/HiC-Pro_3.1.0).
-    git clone --branch v3.1.0 --depth 1 https://github.com/nservant/HiC-Pro.git /opt/src/HiC-Pro
-    cd /opt/src/HiC-Pro
-
-    CONDA_BIN=/opt/conda/bin
-    sed -i "s|BOWTIE2_PATH =.*|BOWTIE2_PATH = ${CONDA_BIN}|"   config-install.txt
-    sed -i "s|SAMTOOLS_PATH =.*|SAMTOOLS_PATH = ${CONDA_BIN}|" config-install.txt
-    sed -i "s|PYTHON_PATH =.*|PYTHON_PATH = ${CONDA_BIN}|"     config-install.txt
-    sed -i "s|R_PATH =.*|R_PATH = ${CONDA_BIN}|"               config-install.txt
-    make configure
-    make CONFIG_SYS=config-install.txt install
-
-    # FitHiChIP locates HiC-Pro via: HiCProBasedir=$(dirname $(dirname $(which HiC-Pro)))
-    # /usr/local/bin/HiC-Pro_3.1.0/bin is on PATH so which returns the full path,
-    # and dirname/dirname correctly resolves to /usr/local/bin/HiC-Pro_3.1.0
-    # where scripts/build_matrix lives.
-
-    # Remove the source tree now that the install is complete
-    rm -rf /opt/src/HiC-Pro
-
-    # -----------------------------------------------------------------------
-    # 7. FitHiChIP
-    # -----------------------------------------------------------------------
-    cd /opt
-    git clone --branch 11.0 --depth 1 https://github.com/ay-lab/FitHiChIP.git
-    chmod -R +x /opt/FitHiChIP/*.sh 2>/dev/null || true
-
-    # Pre-download interact.as from UCSC to /opt/FitHiChIP
-    # DiffAnalysisHiChIP.r checks for this file relative to getwd();
-    # FitHiChIP should be run from /opt/FitHiChIP so it is found here.
-    wget -q https://genome.ucsc.edu/goldenPath/help/examples/interact/interact.as \
-        -O /opt/FitHiChIP/interact.as
-
-    # Ensure R_LIBS_SITE and isolated R_LIBS_USER are set for interactive bash shells (e.g. singularity shell)
-    echo "export R_LIBS_SITE=/opt/R_libs" >> /etc/bash.bashrc
+    echo "export R_LIBS_SITE=/opt/conda/lib/R/library" >> /etc/bash.bashrc
     echo "export R_LIBS_USER=/nonexistent" >> /etc/bash.bashrc
 
-    echo ""
-    echo "=== FitHiChIP build complete ==="
+    chmod -R a+rX /opt/conda /usr/local/bin/HiC-Pro_3.1.0 /opt/FitHiChIP
+    chmod a+r /opt/egc-manifest.txt
 
 %runscript
     if [ $# -eq 0 ]; then
-        echo "FitHiChIP Singularity container"
+        echo "FitHiChIP Apptainer/Singularity container (fithichip_11.0.sif)"
         echo ""
         echo "Usage:"
-        echo "  singularity run fithichip_11.0.sif <path_to_config>"
+        echo "  apptainer run fithichip_11.0.sif <path_to_config>"
         echo ""
         echo "  Note: All file/directory paths INSIDE the config file must use absolute paths."
         echo "  FitHiChIP is run from /opt/FitHiChIP as the working directory."
@@ -208,18 +214,20 @@ From: continuumio/miniconda3:23.5.2-0
 
 %test
     set -e
+    export MAMBA_ROOT_PREFIX=/opt/conda
     export PATH="/usr/local/bin:/opt/conda/bin:/usr/local/bin/HiC-Pro_3.1.0/bin:/usr/local/bin/HiC-Pro_3.1.0/scripts:/opt/FitHiChIP:$PATH"
-    export R_LIBS_SITE="/opt/R_libs"
+    export R_LIBS_SITE="/opt/conda/lib/R/library"
     export R_PROFILE_USER="/dev/null"
     export R_ENVIRON_USER="/dev/null"
     export R_LIBS_USER="/nonexistent"
     export PYTHONNOUSERSITE=1
+    export LC_ALL=C.UTF-8
     unset PYTHONPATH LD_LIBRARY_PATH PERL5LIB PERL_LOCAL_LIB_ROOT
 
-    echo "=== which ==="
+    echo "=== which & HiC-Pro discovery ==="
     unset -f which 2>/dev/null || true
-    type which
-    type HiC-Pro
+    command -v which
+    command -v HiC-Pro
 
     echo ""
     echo "=== Tool versions ==="
@@ -236,29 +244,31 @@ From: continuumio/miniconda3:23.5.2-0
     printf '%s\n' "$hicpro_out" | grep -qi "HiC-Pro"
 
     echo ""
-    echo "=== HiC-Pro internals ==="
-    test -f /usr/local/bin/HiC-Pro_3.1.0/scripts/build_matrix \
-        && echo "  build_matrix found" \
-        || { echo "  ERROR: build_matrix not found"; exit 1; }
-    test -f /usr/local/bin/HiC-Pro_3.1.0/scripts/cutsite_trimming \
-        && echo "  cutsite_trimming found" \
-        || { echo "  ERROR: cutsite_trimming not found"; exit 1; }
+    echo "=== HiC-Pro internals & shared library checks ==="
+    for bin in /usr/local/bin/HiC-Pro_3.1.0/scripts/build_matrix /usr/local/bin/HiC-Pro_3.1.0/scripts/cutsite_trimming; do
+        test -x "$bin" || { echo "ERROR: Missing executable $bin" >&2; exit 1; }
+        if ldd "$bin" 2>/dev/null | grep -q "not found"; then
+            echo "ERROR: Missing shared libraries for $bin" >&2
+            ldd "$bin" >&2
+            exit 1
+        fi
+        echo "  $(basename "$bin") OK"
+    done
 
     echo ""
     echo "=== Python libraries ==="
-    python3 -c "import bx;           print('bx-python   ', bx.__version__)"
-    python3 -c "import cooler;       print('cooler      ', cooler.__version__)"
-    python3 -c "import hicstraw;     print('hicstraw    ', hicstraw.__version__)"
-    python3 -c "import iced;         print('iced        ', iced.__version__)"
-    python3 -c "import networkx;     print('networkx    ', networkx.__version__)"
-    python3 -c "import numpy;        print('numpy       ', numpy.__version__)"
-    python3 -c "import pysam;        print('pysam       ', pysam.__version__)"
-    python3 -c "import scipy;        print('scipy       ', scipy.__version__)"
+    python3 -c "import bx;       print('bx-python   ', bx.__version__)"
+    python3 -c "import cooler;   print('cooler      ', cooler.__version__)"
+    python3 -c "import hicstraw; print('hicstraw    ', hicstraw.__version__)"
+    python3 -c "import iced;     print('iced        ', iced.__version__)"
+    python3 -c "import networkx; print('networkx    ', networkx.__version__)"
+    python3 -c "import numpy;    print('numpy       ', numpy.__version__)"
+    python3 -c "import pysam;    print('pysam       ', pysam.__version__)"
+    python3 -c "import scipy;    print('scipy       ', scipy.__version__)"
 
     echo ""
     echo "=== R packages ==="
     Rscript -e '
-        .libPaths(c("/opt/R_libs", .libPaths()))
         pkgs <- c("optparse","ggplot2","data.table","splines",
                   "fdrtool","plyr","dplyr","GenomicRanges","edgeR")
         for (pkg in pkgs) {
@@ -269,10 +279,10 @@ From: continuumio/miniconda3:23.5.2-0
     '
 
     echo ""
-    echo "=== FitHiChIP scripts ==="
-    test -f /opt/FitHiChIP/FitHiChIP_HiCPro.sh \
-        && echo "  FitHiChIP_HiCPro.sh found" \
-        || { echo "  ERROR: FitHiChIP_HiCPro.sh not found"; exit 1; }
+    echo "=== FitHiChIP scripts & manifest ==="
+    test -f /opt/FitHiChIP/FitHiChIP_HiCPro.sh
+    test -s /opt/FitHiChIP/interact.as
+    test -s /opt/egc-manifest.txt
 
     echo ""
     echo "=== All checks passed ==="

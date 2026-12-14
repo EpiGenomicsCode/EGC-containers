@@ -2,6 +2,9 @@
 *.sif
 *.simg
 
+# Locally exported package manifests (keep manifests/README.md tracked)
+manifests/*.manifest.txt
+
 # macOS & editor artifacts
 .DS_Store
 *.swp

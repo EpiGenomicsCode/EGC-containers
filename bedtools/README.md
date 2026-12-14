@@ -30,9 +30,10 @@ apptainer pull bedtools_2.31.1.sif oras://ghcr.io/epigenomicscode/egc-containers
 # Build from the definition file
 apptainer build bedtools_2.31.1.sif bedtools_2.31.1.def
 
-# Run built-in smoke tests and inspect labels
+# Run built-in smoke tests, inspect labels, and view the embedded package manifest
 apptainer test bedtools_2.31.1.sif
 apptainer inspect --labels bedtools_2.31.1.sif
+apptainer exec bedtools_2.31.1.sif cat /opt/egc-manifest.txt
 ```
 
 ---

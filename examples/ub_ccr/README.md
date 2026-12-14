@@ -27,21 +27,27 @@ These Slurm templates are tailored to the **University at Buffalo Center for Com
    - `$SLURMTMPDIR` maps to fast node-local `/scratch/<jobid>` storage and is automatically cleaned up when the job finishes.
    - Point high-I/O temp options (`STAR --outTmpDir`, `picard TMP_DIR=`, `samtools sort -T`) to `$SLURMTMPDIR` instead of `/tmp`.
 
-5. **Pulling or building `.sif` files for UB CCR**
-   - **Recommended (pull pre-built `.sif` from GHCR):** On a compute node (or interactive Slurm job) with `APPTAINER_CACHEDIR` pointed to `$SLURMTMPDIR`, pull directly into your shared group container folder:
+5. **Pulling pre-built `.sif` files from GHCR**
+   - **Recommended:** On a compute node (or interactive Slurm session) with `APPTAINER_CACHEDIR` pointed to `$SLURMTMPDIR`, pull a single image or all 10 images with [`pull_all_containers.sh`](pull_all_containers.sh):
      ```bash
+     # Pull one container
      APPTAINER_CACHEDIR="${SLURMTMPDIR}" apptainer pull \
-       "/projects/academic/${GROUP}/containers/bedtools_2.31.1.sif" \
-       oras://ghcr.io/epigenomicscode/egc-containers/bedtools:2.31.1
+       "/projects/academic/${GROUP}/containers/qc_trim_toolkit_1.0.sif" \
+       oras://ghcr.io/epigenomicscode/egc-containers/qc_trim_toolkit:1.0
+
+     # Or pull all 10 version-pinned EGC containers into your shared project directory
+     bash pull_all_containers.sh "/projects/academic/${GROUP}/containers"
      ```
-   - **Building from `.def`:** Apptainer builds are restricted on CCR login nodes, and unprivileged `--fakeroot` on compute nodes often fails on `%post` recipes using `apt-get` (`meme`, `fithichip`, `scriptmanager_samtools`). Build via **GitHub Actions CI** or on a local Linux machine with `sudo`, then transfer the tested `.sif` image to `/projects/academic/<your_group>/containers/`.
+   - **Building from `.def`:** Apptainer builds are restricted on CCR login nodes, and unprivileged `--fakeroot` on compute nodes often fails on `%post` recipes using `apt-get`. Build via **GitHub Actions CI** or on a local Linux machine with `sudo`, then transfer the tested `.sif` image to `/projects/academic/<your_group>/containers/`.
 
 ---
 
-## Included Slurm Templates
+## Included Templates & Helper Scripts
 
 | Script | Container | Workflow |
 | --- | --- | --- |
+| [`pull_all_containers.sh`](pull_all_containers.sh) | All 10 `.sif` images | Pulls every version-pinned EGC container from GHCR into a shared directory |
+| [`qc_trim_reads.slurm`](qc_trim_reads.slurm) | `qc_trim_toolkit_1.0.sif` | Raw `FastQC` → `fastp` paired trimming → trimmed `FastQC` → `MultiQC` |
 | [`align_and_dedup.slurm`](align_and_dedup.slurm) | `aligner_toolkit_1.1.sif` | `bwa mem` → `samtools sort` (`$SLURMTMPDIR`) → `picard MarkDuplicates` |
 | [`deeptools_chipexo_bigwig.slurm`](deeptools_chipexo_bigwig.slurm) | `deeptools_3.5.6.sif` | Stranded 5' Read 1 (`ChIP-exo` / `PRO-cap`) bigWig tracks via `bamCoverage` |
 | [`meme_mpi_parallel.slurm`](meme_mpi_parallel.slurm) | `meme_5.5.8_mpi.sif` | Multi-core OpenMPI `meme -p` / `meme-chip -meme-p` on a single compute node |
@@ -50,5 +56,5 @@ These Slurm templates are tailored to the **University at Buffalo Center for Com
 ### Submitting a Job
 Edit the `GROUP`, `SIF_DIR`, and input/output path variables at the top of any template, then submit:
 ```bash
-sbatch align_and_dedup.slurm
+sbatch qc_trim_reads.slurm
 ```

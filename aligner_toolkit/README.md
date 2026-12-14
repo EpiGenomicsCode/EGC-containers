@@ -8,7 +8,9 @@ Included upstream software:
 - [minimap2](https://github.com/lh3/minimap2) (`v2.28`)
 - [STAR](https://github.com/alexdobin/STAR) (`v2.7.11b`)
 - [samtools](https://www.htslib.org/) (`v1.21`)
+- [HTSlib](https://www.htslib.org/) (`v1.21`: `bgzip`, `tabix`)
 - [Picard](https://broadinstitute.github.io/picard/) (`v3.1.1`)
+- [pigz](https://zlib.net/pigz/) (`v2.8`)
 
 ---
 
@@ -16,8 +18,17 @@ Included upstream software:
 
 - **Definition file:** [`aligner_toolkit_1.1.def`](aligner_toolkit_1.1.def)
 - **Output image:** `aligner_toolkit_1.1.sif`
-- **Base image:** `continuumio/miniconda3:23.5.2-0`
+- **GHCR URI:** `oras://ghcr.io/epigenomicscode/egc-containers/aligner_toolkit:1.1`
+- **Base image:** `mambaorg/micromamba:2.3.0-debian12-slim` (strict `conda-forge` + `bioconda` channels)
 - **Install location:** `/opt/conda/bin` (on `PATH`)
+
+---
+
+## Pulling the Pre-Built Container (GHCR)
+
+```bash
+apptainer pull aligner_toolkit_1.1.sif oras://ghcr.io/epigenomicscode/egc-containers/aligner_toolkit:1.1
+```
 
 ---
 
@@ -27,9 +38,10 @@ Included upstream software:
 # Build the container image
 apptainer build aligner_toolkit_1.1.sif aligner_toolkit_1.1.def
 
-# Run built-in smoke tests and inspect labels
+# Run built-in smoke tests, inspect labels, and view the embedded package manifest
 apptainer test aligner_toolkit_1.1.sif
 apptainer inspect --labels aligner_toolkit_1.1.sif
+apptainer exec aligner_toolkit_1.1.sif cat /opt/egc-manifest.txt
 ```
 
 ---

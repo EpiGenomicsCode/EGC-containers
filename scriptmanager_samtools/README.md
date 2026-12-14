@@ -13,11 +13,20 @@ Included upstream software:
 
 - **Definition file:** [`scriptmanager_samtools_1.3.def`](scriptmanager_samtools_1.3.def)
 - **Output image:** `scriptmanager_samtools_1.3.sif`
-- **Base image:** `bitnami/minideb:bookworm`
+- **GHCR URI:** `oras://ghcr.io/epigenomicscode/egc-containers/scriptmanager_samtools:1.3`
+- **Base image:** `bitnami/minideb:bookworm` (2-stage build; compilers and `-dev` headers stripped from runtime stage)
 - **Install locations:**
   - `scriptmanager` wrapper: `/usr/bin/scriptmanager` (JAR at `/opt/ScriptManager.jar`)
   - `samtools`: `/opt/samtools/bin`
   - `htslib` (`bgzip`, `tabix`, `htsfile`): `/opt/htslib/bin`
+
+---
+
+## Pulling the Pre-Built Container (GHCR)
+
+```bash
+apptainer pull scriptmanager_samtools_1.3.sif oras://ghcr.io/epigenomicscode/egc-containers/scriptmanager_samtools:1.3
+```
 
 ---
 
@@ -27,9 +36,10 @@ Included upstream software:
 # Build the container image (requires root or --fakeroot with sufficient build RAM)
 apptainer build scriptmanager_samtools_1.3.sif scriptmanager_samtools_1.3.def
 
-# Run built-in smoke tests and inspect labels
+# Run built-in smoke tests, inspect labels, and view the embedded package manifest
 apptainer test scriptmanager_samtools_1.3.sif
 apptainer inspect --labels scriptmanager_samtools_1.3.sif
+apptainer exec scriptmanager_samtools_1.3.sif cat /opt/egc-manifest.txt
 ```
 
 ---

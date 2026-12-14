@@ -1,23 +1,149 @@
 Bootstrap: docker
 From: ubuntu:22.04
+Stage: builder
+
+%post
+    set -e
+    export DEBIAN_FRONTEND=noninteractive
+
+    apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates curl bzip2 \
+        build-essential autoconf automake libtool \
+        libopenmpi-dev openmpi-bin openmpi-common \
+        ghostscript imagemagick \
+        libssl-dev libbz2-dev liblzma-dev \
+        zlib1g-dev libncurses-dev libexpat1-dev \
+        && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+    command -v mpicc  || { echo "ERROR: mpicc not found" >&2; exit 1; }
+    command -v mpirun || { echo "ERROR: mpirun not found" >&2; exit 1; }
+    mpicc --showme:version || true
+
+    # Install standalone micromamba (2.3.0-0) to provision Perl + Perl modules + Python 3.11
+    curl -fsSL https://github.com/mamba-org/micromamba-releases/releases/download/2.3.0-0/micromamba-linux-64 \
+        -o /usr/local/bin/micromamba
+    printf '%s  %s\n' \
+        "017637a4b594fe0fb5da6f6bb643ea1acbc91cc8281fc8f2b49ad125578a4814" \
+        "/usr/local/bin/micromamba" | sha256sum -c -
+    chmod +x /usr/local/bin/micromamba
+
+    CONDA_DIR=/opt/conda
+    mkdir -p "$CONDA_DIR"
+    printf '%s\n' \
+        'channels:' \
+        '  - conda-forge' \
+        '  - bioconda' \
+        'channel_priority: strict' > "${CONDA_DIR}/.condarc"
+
+    export MAMBA_ROOT_PREFIX="$CONDA_DIR"
+    micromamba create -y -p "$CONDA_DIR" \
+        -c conda-forge \
+        -c bioconda \
+        perl \
+        perl-app-cpanminus \
+        perl-cgi \
+        perl-file-which \
+        perl-html-parser \
+        perl-html-template \
+        perl-html-tree \
+        perl-json \
+        perl-log-log4perl \
+        perl-math-cdf \
+        perl-module-build \
+        perl-sys-info \
+        perl-xml-parser \
+        perl-xml-simple \
+        perl-yaml \
+        python=3.11
+
+    {
+        echo "# Source-built packages"
+        echo "meme 5.5.8 sha256:1b4a1753795c09b1d46de6c4a3f04b33c1bcc3e41bbcf4e6e14220e8ad76743b"
+        echo ""
+        echo "# Conda/micromamba Perl & Python runtime"
+        micromamba list -p "$CONDA_DIR"
+    } > /opt/egc-manifest.txt
+
+    micromamba clean --all --yes
+    rm -rf "${CONDA_DIR}/pkgs"
+
+    export PERL5LIB="${CONDA_DIR}/lib/perl5/site_perl:${CONDA_DIR}/lib/perl5"
+
+    # Build MEME Suite 5.5.8 from source with system OpenMPI
+    MEME_VERSION=5.5.8
+    MEME_PREFIX=/opt/meme
+    cd /tmp
+    curl -fsSL "https://meme-suite.org/meme/meme-software/${MEME_VERSION}/meme-${MEME_VERSION}.tar.gz" \
+        -o "meme-${MEME_VERSION}.tar.gz"
+    printf '%s  %s\n' \
+        "1b4a1753795c09b1d46de6c4a3f04b33c1bcc3e41bbcf4e6e14220e8ad76743b" \
+        "meme-${MEME_VERSION}.tar.gz" | sha256sum -c -
+
+    tar xzf "meme-${MEME_VERSION}.tar.gz"
+    cd "meme-${MEME_VERSION}"
+
+    export PATH="/usr/bin:${CONDA_DIR}/bin:${PATH}"
+
+    ./configure \
+        --prefix="${MEME_PREFIX}" \
+        --with-mpidir=/usr \
+        --with-perl="${CONDA_DIR}/bin/perl" \
+        --with-python="${CONDA_DIR}/bin/python" \
+        --with-gs=/usr/bin/gs \
+        --with-convert=/usr/bin/convert \
+        --enable-build-libxml2 \
+        --enable-build-libxslt \
+        --enable-opt
+
+    echo "=== Configure MPI summary ==="
+    grep -E "^(MPICC|MPIRUN|MPI_CMD|MPIFLAGS)" config.log || true
+    if grep -q "MPIFLAGS.*PARALLEL" config.log; then
+        echo "SUCCESS: Configure detected MPI and set -DPARALLEL"
+    else
+        echo "ERROR: Configure did NOT detect MPI — meme -p will not work" >&2
+        grep -i "mpi" config.log >&2 || true
+        exit 1
+    fi
+
+    make -j"$(nproc)"
+    make install
+
+    cd /tmp && rm -rf "meme-${MEME_VERSION}" "meme-${MEME_VERSION}.tar.gz"
+
+    test -x "${MEME_PREFIX}/bin/meme"
+    ldd "${MEME_PREFIX}/bin/meme" | grep -q "libmpi"
+    chmod -R a+rX "${MEME_PREFIX}" "${CONDA_DIR}"
+    chmod a+r /opt/egc-manifest.txt
+
+Bootstrap: docker
+From: ubuntu:22.04
+Stage: runtime
+
+%files from builder
+    /opt/meme /opt/meme
+    /opt/conda /opt/conda
+    /opt/egc-manifest.txt /opt/egc-manifest.txt
+
 %labels
     Author William KM Lai
-    Version 1.0
+    Version 1.1.0
     Software meme=5.5.8, openmpi=system
-    Description "MEME Suite 5.5.8 container (source build with OpenMPI parallel support)"
+    Description "MEME Suite 5.5.8 container (multi-stage source build with OpenMPI parallel support)"
     org.opencontainers.image.vendor "EpiGenomicsCode"
     org.opencontainers.image.licenses "MIT"
     org.opencontainers.image.source "https://github.com/EpiGenomicsCode/EGC-containers"
+
 %help
-    This container builds MEME Suite v5.5.8 from source with OpenMPI
-    parallel support. Perl dependencies are provided via conda to avoid
-    manual CPAN installation issues.
+    Multi-stage Apptainer/Singularity container that compiles MEME Suite v5.5.8
+    from source with OpenMPI parallel support and strips build-only toolchains
+    from the final runtime image.
 
     Usage:
-      singularity shell meme_5.5.8_mpi.sif
-      singularity exec meme_5.5.8_mpi.sif meme -p 4 input.fa -dna -oc output/
-      singularity exec meme_5.5.8_mpi.sif meme-chip -meme-p 4 -h
-      singularity run meme_5.5.8_mpi.sif
+      apptainer shell meme_5.5.8_mpi.sif
+      apptainer exec meme_5.5.8_mpi.sif meme -p 4 input.fa -dna -oc output/
+      apptainer exec meme_5.5.8_mpi.sif meme-chip -meme-p 4 -h
+      apptainer run meme_5.5.8_mpi.sif
+
 %environment
     export CONDA_DIR=/opt/conda
     export MEME_PREFIX=/opt/meme
@@ -35,140 +161,34 @@ From: ubuntu:22.04
     unset PYTHONPATH
     unset LD_LIBRARY_PATH
     unset PERL_LOCAL_LIB_ROOT
-%post
-    set -e -x
 
-    ##########################################################
-    # 1. System packages (compilers, OpenMPI, ghostscript, etc.)
-    ##########################################################
+%post
+    set -e
+    export DEBIAN_FRONTEND=noninteractive
+
     apt-get update && apt-get install -y --no-install-recommends \
-        wget ca-certificates bzip2 curl git \
-        build-essential autoconf automake libtool \
-        libopenmpi-dev openmpi-bin openmpi-common \
+        ca-certificates \
+        openmpi-bin openmpi-common libopenmpi3 \
         ghostscript imagemagick \
-        libssl-dev libbz2-dev liblzma-dev \
-        zlib1g-dev libncurses5-dev libncursesw5-dev \
-        libexpat1-dev sudo \
+        zlib1g libexpat1 procps \
         && apt-get clean && rm -rf /var/lib/apt/lists/*
 
-    # Verify MPI is accessible
-    echo "=== Checking system MPI installation ==="
-    which mpicc  || { echo "ERROR: mpicc not found"; exit 1; }
-    which mpirun || { echo "ERROR: mpirun not found"; exit 1; }
-    mpicc --showme:version || true
-
-    ##########################################################
-    # 2. Install Miniconda (used only for Perl + Perl modules)
-    ##########################################################
-    CONDA_DIR=/opt/conda
-    MINICONDA_INSTALLER=Miniconda3-latest-Linux-x86_64.sh
-    wget --no-verbose https://repo.anaconda.com/miniconda/$MINICONDA_INSTALLER \
-        -O /tmp/$MINICONDA_INSTALLER
-    bash /tmp/$MINICONDA_INSTALLER -b -p $CONDA_DIR
-    rm -f /tmp/$MINICONDA_INSTALLER
-    export PATH=$CONDA_DIR/bin:$PATH
-
-    $CONDA_DIR/bin/conda config --system --remove channels defaults || true
-    $CONDA_DIR/bin/conda config --system --add channels conda-forge
-    $CONDA_DIR/bin/conda config --system --add channels bioconda
-    $CONDA_DIR/bin/conda config --set always_yes yes --set changeps1 no
-    $CONDA_DIR/bin/conda install -c conda-forge mamba
-
-    ##########################################################
-    # 3. Install Perl and all MEME Perl dependencies via conda
-    #    This avoids the pain of manual CPAN installs.
-    ##########################################################
-    $CONDA_DIR/bin/mamba install -c conda-forge -c bioconda -y \
-        perl \
-        perl-app-cpanminus \
-        perl-cgi \
-        perl-file-which \
-        perl-html-parser \
-        perl-html-template \
-        perl-html-tree \
-        perl-json \
-        perl-log-log4perl \
-        perl-math-cdf \
-        perl-module-build \
-        perl-sys-info \
-        perl-xml-parser \
-        perl-xml-simple \
-        perl-yaml \
-        python
-
-    $CONDA_DIR/bin/conda clean -afy
-
-    # Make conda perl available for the build
-    export PERL5LIB=$CONDA_DIR/lib/perl5/site_perl:$CONDA_DIR/lib/perl5
-
-    ##########################################################
-    # 4. Build MEME Suite 5.5.8 from source with MPI
-    #
-    #    In MEME 5.x, meme is a single binary (no separate
-    #    meme_p). When compiled with MPI, the same binary
-    #    accepts -p <nprocs> directly.
-    #
-    #    We use --with-mpidir=/usr to ensure configure finds
-    #    the system mpicc/mpirun and not anything from conda.
-    ##########################################################
-    MEME_VERSION=5.5.8
-    MEME_PREFIX=/opt/meme
-    cd /tmp
-    wget --no-verbose \
-        https://meme-suite.org/meme/meme-software/${MEME_VERSION}/meme-${MEME_VERSION}.tar.gz
-    tar xzf meme-${MEME_VERSION}.tar.gz
-    cd meme-${MEME_VERSION}
-
-    # Ensure system mpicc is found first, not shadowed by conda
-    export PATH=/usr/bin:$PATH
-
-    ./configure \
-        --prefix=${MEME_PREFIX} \
-        --with-mpidir=/usr \
-        --with-perl=$CONDA_DIR/bin/perl \
-        --with-python=$CONDA_DIR/bin/python \
-        --with-gs=$(which gs) \
-        --with-convert=$(which convert) \
-        --enable-build-libxml2 \
-        --enable-build-libxslt \
-        --enable-opt
-
-    # Verify configure detected MPI — look for MPICC and PARALLEL flags
-    echo "=== Configure MPI summary ==="
-    grep -E "^(MPICC|MPIRUN|MPI_CMD|MPIFLAGS)" config.log || true
-    if grep -q "MPIFLAGS.*PARALLEL" config.log; then
-        echo "SUCCESS: Configure detected MPI and set -DPARALLEL"
-    else
-        echo "ERROR: Configure did NOT detect MPI — meme -p will not work"
-        echo "=== Full MPI-related config.log lines ==="
-        grep -i "mpi" config.log || true
-        exit 1
+    # Allow Ghostscript/ImageMagick EPS/PS/PDF rendering for MEME logo generation
+    if [ -f /etc/ImageMagick-6/policy.xml ]; then
+        sed -i -E 's/rights="none"([[:space:]]+pattern="(PS|PS2|PS3|EPS|PDF)")/rights="read|write"\1/g' \
+            /etc/ImageMagick-6/policy.xml
     fi
 
-    make -j$(nproc)
-    make install
+    {
+        echo ""
+        echo "# System runtime packages (Ubuntu 22.04)"
+        dpkg-query -W -f='${Package}\t${Version}\n' \
+            openmpi-bin libopenmpi3 ghostscript imagemagick
+    } >> /opt/egc-manifest.txt
 
-    # Clean up source
-    cd /tmp && rm -rf meme-${MEME_VERSION} meme-${MEME_VERSION}.tar.gz
+    chmod a+r /opt/egc-manifest.txt
+    chmod -R a+rX /opt/meme /opt/conda
 
-    ##########################################################
-    # 5. Verify installation
-    ##########################################################
-    if [ -x "${MEME_PREFIX}/bin/meme" ]; then
-        echo "SUCCESS: MEME v${MEME_VERSION} installed at ${MEME_PREFIX}/bin/meme"
-    else
-        echo "ERROR: MEME binary not found"
-        exit 1
-    fi
-
-    # Verify meme binary was linked against MPI
-    if ldd ${MEME_PREFIX}/bin/meme 2>/dev/null | grep -q "libmpi"; then
-        echo "SUCCESS: meme binary is linked against libmpi"
-    else
-        echo "WARNING: meme binary does not appear linked against libmpi"
-        echo "ldd output:"
-        ldd ${MEME_PREFIX}/bin/meme 2>/dev/null || true
-    fi
 %runscript
     export CONDA_DIR=/opt/conda
     export MEME_PREFIX=/opt/meme
@@ -185,10 +205,11 @@ From: ubuntu:22.04
     export OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1
     unset PYTHONPATH LD_LIBRARY_PATH PERL_LOCAL_LIB_ROOT
     if [ $# -eq 0 ]; then
-        echo "MEME Suite v5.5.8 environment active (MPI enabled)." >&2
+        echo "MEME Suite v5.5.8 environment active (MPI enabled, meme_5.5.8_mpi.sif)." >&2
         exec /bin/bash --norc --noprofile
     fi
     exec "$@"
+
 %test
     set -e
     export PATH=/opt/meme/bin:/opt/conda/bin:$PATH
@@ -203,14 +224,23 @@ From: ubuntu:22.04
     export OMPI_MCA_plm=^slurm
     export OMPI_MCA_ras=^slurm
     unset PYTHONPATH LD_LIBRARY_PATH PERL_LOCAL_LIB_ROOT
+
     echo "=== Version check ==="
     meme -version
     fimo --version
-    echo "=== MPI linkage check ==="
-    if ldd "$(which meme)" 2>/dev/null | grep -qi mpi; then
-        echo "PASS: MPI linked"
-    else
+    tomtom -version
+    test -s /opt/egc-manifest.txt
+
+    echo "=== MPI & shared library linkage check ==="
+    meme_bin="$(command -v meme)"
+    if ! ldd "$meme_bin" 2>/dev/null | grep -qi "libmpi"; then
         echo "FAIL: MPI not linked" >&2
+        ldd "$meme_bin" >&2
         exit 1
     fi
-
+    if ldd "$meme_bin" 2>/dev/null | grep -q "not found"; then
+        echo "FAIL: Missing shared libraries for meme" >&2
+        ldd "$meme_bin" >&2
+        exit 1
+    fi
+    echo "PASS: MPI linked with all shared libraries resolved"

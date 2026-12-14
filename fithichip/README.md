@@ -11,14 +11,23 @@ Upstream documentation:
 ## Container Metadata
 
 - **Definition file:** [`fithichip_11.0.def`](fithichip_11.0.def)
-- **Output image:** `fithichip_11.0.sif` (~1.4 GB)
-- **Base image:** `continuumio/miniconda3:23.5.2-0`
-- **Pinned primary software:** `FitHiChIP=11.0`, `HiC-Pro=3.1.0`, `python=3.11`
+- **Output image:** `fithichip_11.0.sif`
+- **GHCR URI:** `oras://ghcr.io/epigenomicscode/egc-containers/fithichip:11.0`
+- **Base image:** `mambaorg/micromamba:2.3.0-debian12-slim` (2-stage build; build toolchains stripped from runtime stage)
+- **Pinned primary software:** `FitHiChIP=11.0`, `HiC-Pro=3.1.0`, `python=3.11`, `r-base=4.3`
 - **Install locations:**
-  - FitHiChIP: `/opt/FitHiChIP`
+  - FitHiChIP: `/opt/FitHiChIP` (includes inlined UCSC `interact.as` schema)
   - HiC-Pro: `/usr/local/bin/HiC-Pro_3.1.0`
   - Conda binaries (`bowtie2`, `samtools`, `bedtools`, `macs2`, `cooler`, `R`, etc.): `/opt/conda/bin`
-  - R/Bioconductor libraries: `/opt/R_libs`
+  - R/Bioconductor libraries: `/opt/conda/lib/R/library`
+
+---
+
+## Pulling the Pre-Built Container (GHCR)
+
+```bash
+apptainer pull fithichip_11.0.sif oras://ghcr.io/epigenomicscode/egc-containers/fithichip:11.0
+```
 
 ---
 
@@ -32,7 +41,7 @@ Upstream documentation:
 
 ## Building & Testing
 
-Tested with Apptainer `1.4.5` (allow ~20 minutes when building CRAN/Bioconductor packages from source):
+Pre-compiled Conda/Bioconductor binaries installed via `micromamba` make local builds much faster than compiling CRAN/Bioconductor from source:
 ```bash
 # Build the container image
 apptainer build fithichip_11.0.sif fithichip_11.0.def
@@ -40,9 +49,10 @@ apptainer build fithichip_11.0.sif fithichip_11.0.def
 # Run built-in smoke tests (checks CLI tools, HiC-Pro internals, Python modules, and R packages)
 apptainer test fithichip_11.0.sif
 
-# Inspect metadata labels and built-in help
+# Inspect metadata labels, built-in help, and embedded package manifest
 apptainer inspect --labels fithichip_11.0.sif
 apptainer run-help fithichip_11.0.sif
+apptainer exec fithichip_11.0.sif cat /opt/egc-manifest.txt
 ```
 
 ---

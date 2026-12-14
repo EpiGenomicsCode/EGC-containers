@@ -43,6 +43,9 @@ From: mambaorg/micromamba:2.3.0-debian12-slim
         -c bioconda \
         bedtools=2.31.1
 
+    micromamba list -n base > /opt/egc-manifest.txt
+    chmod a+r /opt/egc-manifest.txt
+
     micromamba clean --all --yes
     rm -rf /opt/conda/pkgs
     chmod -R a+rX /opt/conda
@@ -57,6 +60,7 @@ From: mambaorg/micromamba:2.3.0-debian12-slim
     export LC_ALL=C.UTF-8
     unset PYTHONPATH LD_LIBRARY_PATH
     bedtools --version
+    test -s /opt/egc-manifest.txt
     bedtools_bin="$(command -v bedtools)"
     if ldd "$bedtools_bin" 2>/dev/null | grep -q "not found"; then
         echo "ERROR: Missing shared libraries for bedtools" >&2

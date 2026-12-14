@@ -1,84 +1,83 @@
 Bootstrap: docker
 From: bitnami/minideb:bookworm
+Stage: builder
 
-%help
-    Singularity container with ScriptManager (v0.15), Samtools (1.21), and HTSlib (1.21: bgzip, tabix, htsfile).
+%post
+    set -e
+    export DEBIAN_FRONTEND=noninteractive
 
-    Usage:
-      singularity exec scriptmanager_samtools_1.3.sif samtools --version
-      singularity exec scriptmanager_samtools_1.3.sif scriptmanager -V
-      JAVA_OPTS="-Xmx4g" singularity exec scriptmanager_samtools_1.3.sif scriptmanager <subcommand> ...
+    apt-get update && apt-get install -y --no-install-recommends \
+        build-essential autoconf automake libtool pkg-config \
+        libncurses-dev libbz2-dev liblzma-dev libcurl4-openssl-dev \
+        zlib1g-dev libssl-dev libdeflate-dev \
+        ca-certificates curl bzip2 \
+        && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+    # Build HTSlib 1.21 out-of-tree in /tmp
+    cd /tmp
+    curl -fsSL https://github.com/samtools/htslib/releases/download/1.21/htslib-1.21.tar.bz2 \
+        -o htslib-1.21.tar.bz2
+    printf '%s  %s\n' \
+        "84b510e735f4963641f26fd88c8abdee81ff4cb62168310ae716636aac0f1823" \
+        "htslib-1.21.tar.bz2" | sha256sum -c -
+    tar -xjf htslib-1.21.tar.bz2
+    cd htslib-1.21
+    autoreconf -i
+    ./configure --prefix=/opt/htslib
+    make -j"$(nproc)"
+    make install
+
+    # Build Samtools 1.21 linked against /opt/htslib
+    cd /tmp
+    curl -fsSL https://github.com/samtools/samtools/releases/download/1.21/samtools-1.21.tar.bz2 \
+        -o samtools-1.21.tar.bz2
+    printf '%s  %s\n' \
+        "05724b083a6b6f0305fcae5243a056cc36cf826309c3cb9347a6b89ee3fc5ada" \
+        "samtools-1.21.tar.bz2" | sha256sum -c -
+    tar -xjf samtools-1.21.tar.bz2
+    cd samtools-1.21
+    autoreconf -i
+    ./configure --prefix=/opt/samtools --with-htslib=/opt/htslib
+    make -j"$(nproc)"
+    make install
+
+    # Download ScriptManager v0.15 JAR
+    curl -fsSL https://github.com/CEGRcode/scriptmanager/releases/download/v0.15/ScriptManager-v0.15.jar \
+        -o /opt/ScriptManager.jar
+    printf '%s  %s\n' \
+        "7a980a4c009f9ff8a7263abe86af0166a8f4d0c596aca7236d8063ac7eee9c0c" \
+        "/opt/ScriptManager.jar" | sha256sum -c -
+
+    rm -rf /tmp/htslib-1.21* /tmp/samtools-1.21*
+    chmod -R a+rX /opt/htslib /opt/samtools
+    chmod a+r /opt/ScriptManager.jar
+
+Bootstrap: docker
+From: bitnami/minideb:bookworm
+Stage: runtime
+
+%files from builder
+    /opt/htslib /opt/htslib
+    /opt/samtools /opt/samtools
+    /opt/ScriptManager.jar /opt/ScriptManager.jar
 
 %labels
     Author Olivia Wen-Mei Lang
     Version 1.3
     Software scriptmanager=0.15, samtools=1.21, htslib=1.21
-    Description "ScriptManager (0.15), Samtools (1.21), and HTSlib (1.21) on Debian Bookworm (Bitnami Minideb)"
+    Description "Multi-stage ScriptManager (0.15), Samtools (1.21), and HTSlib (1.21) on Debian Bookworm (Bitnami Minideb)"
     org.opencontainers.image.vendor "EpiGenomicsCode"
     org.opencontainers.image.licenses "MIT"
     org.opencontainers.image.source "https://github.com/EpiGenomicsCode/EGC-containers"
 
-%post
-    set -e
+%help
+    Multi-stage Apptainer/Singularity container with ScriptManager (v0.15),
+    Samtools (1.21), and HTSlib (1.21: bgzip, tabix, htsfile).
 
-    # Update and install build dependencies
-    apt-get update && apt-get install -y \
-        build-essential \
-        autoconf \
-        automake \
-        default-jre \
-        libncurses-dev \
-        libbz2-dev \
-        liblzma-dev \
-        libcurl4-openssl-dev \
-        wget \
-        zlib1g-dev \
-        ca-certificates \
-        make \
-        pkg-config \
-        libssl-dev \
-        libdeflate-dev \
-        libtool \
-        unzip \
-        curl \
-        && apt-get clean && rm -rf /var/lib/apt/lists/*
-
-    # Build HTSlib (with submodules)
-    cd /opt
-    wget https://github.com/samtools/htslib/releases/download/1.21/htslib-1.21.tar.bz2
-    tar -xvjf htslib-1.21.tar.bz2
-    mv htslib-1.21 htslib
-    cd htslib
-    autoreconf -i
-    ./configure --prefix=/opt/htslib
-    make
-    make install
-
-    # Build Samtools with HTSlib
-    cd /opt
-    wget https://github.com/samtools/samtools/releases/download/1.21/samtools-1.21.tar.bz2
-    tar -xvjf samtools-1.21.tar.bz2
-    mv samtools-1.21 samtools
-    cd samtools
-    autoreconf -i
-    ./configure --prefix=/opt/samtools --with-htslib=/opt/htslib
-    make
-    make install
-
-    # Clean-up
-    rm /opt/samtools-1.21.tar.bz2 /opt/htslib-1.21.tar.bz2
-
-    # Set-up ScriptManager
-    cd /opt
-    wget -O ScriptManager.jar https://github.com/CEGRcode/scriptmanager/releases/download/v0.15/ScriptManager-v0.15.jar
-    printf '%s\n' \
-        '#!/bin/bash' \
-        'if [ $# -gt 0 ]; then' \
-        '    exec java -Djava.awt.headless=true ${JAVA_OPTS:-} -jar /opt/ScriptManager.jar "$@"' \
-        'else' \
-        '    exec java ${JAVA_OPTS:-} -jar /opt/ScriptManager.jar' \
-        'fi' > /usr/bin/scriptmanager
-    chmod +x /usr/bin/scriptmanager
+    Usage:
+      apptainer exec scriptmanager_samtools_1.3.sif samtools --version
+      apptainer exec scriptmanager_samtools_1.3.sif scriptmanager -V
+      JAVA_OPTS="-Xmx4g" apptainer exec scriptmanager_samtools_1.3.sif scriptmanager <subcommand> ...
 
 %environment
     export PATH=/opt/samtools/bin:/opt/htslib/bin:$PATH
@@ -86,9 +85,61 @@ From: bitnami/minideb:bookworm
     export LANG=C.UTF-8
     unset LD_LIBRARY_PATH
 
+%post
+    set -e
+    export DEBIAN_FRONTEND=noninteractive
+
+    # Keep default-jre recommended packages (including TrueType fonts for JFreeChart/Swing)
+    apt-get update && apt-get install -y \
+        default-jre \
+        libncurses6 \
+        libbz2-1.0 \
+        liblzma5 \
+        libcurl4 \
+        zlib1g \
+        libssl3 \
+        libdeflate0 \
+        ca-certificates \
+        unzip \
+        curl \
+        procps \
+        && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+    # Register /opt/htslib/lib with the dynamic linker so libhts.so resolves cleanly
+    printf '%s\n' '/opt/htslib/lib' > /etc/ld.so.conf.d/htslib.conf
+    ldconfig
+
+    # Create ScriptManager wrapper (headless for CLI, interactive GUI when called with 0 args)
+    printf '%s\n' \
+        '#!/bin/bash' \
+        'if [ $# -gt 0 ]; then' \
+        '    exec java -Djava.awt.headless=true ${JAVA_OPTS:-} -jar /opt/ScriptManager.jar "$@"' \
+        'else' \
+        '    exec java ${JAVA_OPTS:-} -jar /opt/ScriptManager.jar' \
+        'fi' > /usr/bin/scriptmanager
+    chmod a+rx /usr/bin/scriptmanager
+
+    {
+        echo "# Source-built and JAR artifacts"
+        echo "scriptmanager 0.15 sha256:7a980a4c009f9ff8a7263abe86af0166a8f4d0c596aca7236d8063ac7eee9c0c"
+        echo "samtools 1.21 sha256:05724b083a6b6f0305fcae5243a056cc36cf826309c3cb9347a6b89ee3fc5ada"
+        echo "htslib 1.21 sha256:84b510e735f4963641f26fd88c8abdee81ff4cb62168310ae716636aac0f1823"
+        echo ""
+        echo "# Java runtime"
+        java -version 2>&1
+        echo ""
+        echo "# System runtime packages (Debian Bookworm)"
+        dpkg-query -W -f='${Package}\t${Version}\n' \
+            default-jre libncurses6 libbz2-1.0 liblzma5 libcurl4 zlib1g libssl3 libdeflate0
+    } > /opt/egc-manifest.txt
+
+    chmod a+r /opt/egc-manifest.txt
+    chmod -R a+rX /opt/htslib /opt/samtools
+    chmod a+r /opt/ScriptManager.jar
+
 %runscript
     if [ $# -eq 0 ]; then
-        echo "scriptmanager_samtools container"
+        echo "scriptmanager_samtools container (scriptmanager_samtools_1.3.sif)"
         echo "Includes:"
         echo "  - ScriptManager v0.15"
         echo "  - samtools 1.21"
@@ -111,3 +162,12 @@ From: bitnami/minideb:bookworm
     bgzip --version
     tabix --version
     scriptmanager -V
+    test -s /opt/egc-manifest.txt
+    for tool in samtools bgzip; do
+        tool_bin="$(command -v "$tool")"
+        if ldd "$tool_bin" 2>/dev/null | grep -q "not found"; then
+            echo "ERROR: Missing shared libraries for $tool" >&2
+            ldd "$tool_bin" >&2
+            exit 1
+        fi
+    done

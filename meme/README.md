@@ -11,24 +11,43 @@ Two portable container recipes for [MEME Suite](https://meme-suite.org/) **v5.5.
 
 - **Definition files:** [`meme_5.5.8.def`](meme_5.5.8.def), [`meme_5.5.8_mpi.def`](meme_5.5.8_mpi.def)
 - **Output images:** `meme_5.5.8.sif`, `meme_5.5.8_mpi.sif`
-- **Base image:** `ubuntu:22.04`
-- **Pinned software:** `meme=5.5.8` (plus OpenMPI in `meme_5.5.8_mpi.def`)
+- **GHCR URIs:**
+  - Single-core: `oras://ghcr.io/epigenomicscode/egc-containers/meme:5.5.8`
+  - Parallel OpenMPI: `oras://ghcr.io/epigenomicscode/egc-containers/meme_mpi:5.5.8`
+- **Base images:**
+  - `meme_5.5.8.def`: `mambaorg/micromamba:2.3.0-debian12-slim` (strict `conda-forge` + `bioconda`)
+  - `meme_5.5.8_mpi.def`: 2-stage `ubuntu:22.04` (OpenMPI 4.1.2 source build; compilers stripped from runtime stage)
+- **Pinned software:** `meme=5.5.8` (plus system OpenMPI in `meme_5.5.8_mpi.def`)
 - **Install locations:**
-  - Bioconda image (`meme_5.5.8.def`): `/opt/conda/envs/meme/bin` (symlinked into `/usr/local/bin`)
+  - Micromamba image (`meme_5.5.8.def`): `/opt/conda/bin`
   - Source MPI image (`meme_5.5.8_mpi.def`): MEME binaries in `/opt/meme/bin`, Perl/Python in `/opt/conda/bin`
+
+---
+
+## Pulling Pre-Built Containers (GHCR)
+
+```bash
+# Standard single-core MEME Suite
+apptainer pull meme_5.5.8.sif oras://ghcr.io/epigenomicscode/egc-containers/meme:5.5.8
+
+# Parallel OpenMPI MEME Suite
+apptainer pull meme_5.5.8_mpi.sif oras://ghcr.io/epigenomicscode/egc-containers/meme_mpi:5.5.8
+```
 
 ---
 
 ## Building & Testing
 
 ```bash
-# Standard Bioconda build
+# Standard micromamba build
 apptainer build meme_5.5.8.sif meme_5.5.8.def
 apptainer test meme_5.5.8.sif
+apptainer exec meme_5.5.8.sif cat /opt/egc-manifest.txt
 
 # Multi-core OpenMPI source build
 apptainer build meme_5.5.8_mpi.sif meme_5.5.8_mpi.def
 apptainer test meme_5.5.8_mpi.sif
+apptainer exec meme_5.5.8_mpi.sif cat /opt/egc-manifest.txt
 ```
 
 ---

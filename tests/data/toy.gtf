@@ -1,0 +1,8 @@
+chr1	toy	gene	101	950	.	+	.	gene_id "gene1"; gene_name "gene1";
+chr1	toy	transcript	101	950	.	+	.	gene_id "gene1"; transcript_id "tx1";
+chr1	toy	exon	101	450	.	+	.	gene_id "gene1"; transcript_id "tx1"; exon_number "1";
+chr1	toy	exon	601	950	.	+	.	gene_id "gene1"; transcript_id "tx1"; exon_number "2";
+chr1	toy	gene	1201	2050	.	+	.	gene_id "gene2"; gene_name "gene2";
+chr1	toy	transcript	1201	2050	.	+	.	gene_id "gene2"; transcript_id "tx2";
+chr1	toy	exon	1201	1550	.	+	.	gene_id "gene2"; transcript_id "tx2"; exon_number "1";
+chr1	toy	exon	1701	2050	.	+	.	gene_id "gene2"; transcript_id "tx2"; exon_number "2";

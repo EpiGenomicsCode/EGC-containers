@@ -1,31 +1,25 @@
 Bootstrap: docker
-From: continuumio/miniconda3:23.5.2-0
-
-%help
-    Singularity container with bowtie2 installed via bioconda.
+From: mambaorg/micromamba:2.3.0-debian12-slim
 
 %labels
     Author William KM Lai
-    Version 1.0
+    Version 1.1.0
     Software bowtie2=2.5.4
-    Description "Apptainer/Singularity container with Bowtie2 (2.5.4) from Bioconda"
+    Description "Minimal Bowtie2 2.5.4 container built via micromamba (conda-forge + bioconda)"
     org.opencontainers.image.vendor "EpiGenomicsCode"
     org.opencontainers.image.licenses "MIT"
     org.opencontainers.image.source "https://github.com/EpiGenomicsCode/EGC-containers"
 
-%post
-    # Configure conda channels
-    conda config --add channels defaults
-    conda config --add channels bioconda
-    conda config --add channels conda-forge
+%help
+    Apptainer/Singularity container with Bowtie2 v2.5.4 installed via micromamba.
 
-    # Install specific bowtie2 version
-    conda install -y bowtie2=2.5.4
-
-    # Clean up to reduce image size
-    conda clean -afy
+    Usage:
+      apptainer exec bowtie2_2.5.4.sif bowtie2 --version
+      apptainer exec bowtie2_2.5.4.sif bowtie2-build genome.fa genome_index
+      apptainer run bowtie2_2.5.4.sif -x genome_index -U reads.fastq -S aligned.sam
 
 %environment
+    export MAMBA_ROOT_PREFIX=/opt/conda
     export PATH=/opt/conda/bin:$PATH
     export LC_ALL=C.UTF-8
     export LANG=C.UTF-8
@@ -35,11 +29,35 @@ From: continuumio/miniconda3:23.5.2-0
     unset PERL5LIB
     unset PERL_LOCAL_LIB_ROOT
 
+%post
+    set -e
+    export MAMBA_ROOT_PREFIX=/opt/conda
+    export PATH=/opt/conda/bin:$PATH
+
+    printf '%s\n' \
+        'channels:' \
+        '  - conda-forge' \
+        '  - bioconda' \
+        'channel_priority: strict' > /opt/conda/.condarc
+
+    micromamba install -y -n base \
+        -c conda-forge \
+        -c bioconda \
+        bowtie2=2.5.4
+
+    micromamba list -n base > /opt/egc-manifest.txt
+    chmod a+r /opt/egc-manifest.txt
+
+    micromamba clean --all --yes
+    rm -rf /opt/conda/pkgs
+    chmod -R a+rX /opt/conda
+
 %runscript
     exec bowtie2 "$@"
 
 %test
     set -e
+    export MAMBA_ROOT_PREFIX=/opt/conda
     export PATH=/opt/conda/bin:$PATH
     export LC_ALL=C.UTF-8
     export PYTHONNOUSERSITE=1
@@ -47,3 +65,10 @@ From: continuumio/miniconda3:23.5.2-0
     bowtie2 --version
     bowtie2-build --version
     bowtie2-inspect --version
+    test -s /opt/egc-manifest.txt
+    bt2_bin="$(command -v bowtie2-align-s)"
+    if ldd "$bt2_bin" 2>/dev/null | grep -q "not found"; then
+        echo "ERROR: Missing shared libraries for bowtie2-align-s" >&2
+        ldd "$bt2_bin" >&2
+        exit 1
+    fi

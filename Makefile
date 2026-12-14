@@ -1,5 +1,6 @@
 CONTAINER_ENGINE ?= $(shell command -v apptainer 2>/dev/null || command -v singularity 2>/dev/null || echo apptainer)
 SIF_DIR ?= .
+MANIFEST_DIR ?= manifests
 BUILD_FLAGS ?=
 
 ALIGNER_TOOLKIT_SIF        := aligner_toolkit_1.1.sif
@@ -9,6 +10,7 @@ DEEPTOOLS_SIF              := deeptools_3.5.6.sif
 FITHICHIP_SIF              := fithichip_11.0.sif
 MEME_SIF                   := meme_5.5.8.sif
 MEME_MPI_SIF               := meme_5.5.8_mpi.sif
+QC_TRIM_TOOLKIT_SIF        := qc_trim_toolkit_1.0.sif
 RNASEQ_TOOLKIT_SIF         := rnaseq_toolkit_1.0.sif
 SCRIPTMANAGER_SAMTOOLS_SIF := scriptmanager_samtools_1.3.sif
 
@@ -20,6 +22,7 @@ CONTAINERS := \
 	fithichip \
 	meme \
 	meme_mpi \
+	qc_trim_toolkit \
 	rnaseq_toolkit \
 	scriptmanager_samtools
 
@@ -31,26 +34,32 @@ ALL_SIFS := \
 	$(FITHICHIP_SIF) \
 	$(MEME_SIF) \
 	$(MEME_MPI_SIF) \
+	$(QC_TRIM_TOOLKIT_SIF) \
 	$(RNASEQ_TOOLKIT_SIF) \
 	$(SCRIPTMANAGER_SAMTOOLS_SIF)
 
-.PHONY: help list lint build-all test-all test-bedtools clean $(CONTAINERS)
+TEST_TARGETS := $(addprefix test-,$(CONTAINERS))
+
+.PHONY: help list lint build-all test-all test-functional-all manifests clean $(CONTAINERS) $(TEST_TARGETS)
 
 help:
-	@echo "EGC-containers build and validation targets"
+	@echo "EGC-containers build, test, and manifest targets"
 	@echo ""
 	@echo "Usage:"
-	@echo "  make lint                              Validate .def syntax, naming, and READMEs"
-	@echo "  make list                              List all container build targets and versioned .sif outputs"
+	@echo "  make lint                              Validate .def syntax, naming, catalog, and READMEs"
+	@echo "  make list                              List all 10 versioned .sif build outputs"
 	@echo "  make <container>                       Build versioned <SIF_DIR>/<container>_<version>.sif"
-	@echo "  make build-all                         Build all 9 versioned container .sif images"
-	@echo "  make test-bedtools                     Run %test + toy-data functional test on $(BEDTOOLS_SIF)"
+	@echo "  make build-all                         Build all 10 versioned container .sif images"
+	@echo "  make test-<container>                  Run %test + toy-data functional test on one container"
+	@echo "  make test-functional-all               Run toy-data functional tests on every built .sif in SIF_DIR"
 	@echo "  make test-all                          Run %test on every built .sif in SIF_DIR"
+	@echo "  make manifests                         Export package manifests from built .sif images to MANIFEST_DIR"
 	@echo "  make clean                             Remove built .sif files in SIF_DIR"
 	@echo ""
 	@echo "Variables:"
 	@echo "  CONTAINER_ENGINE=$(CONTAINER_ENGINE)"
 	@echo "  SIF_DIR=$(SIF_DIR)"
+	@echo "  MANIFEST_DIR=$(MANIFEST_DIR)"
 	@echo "  BUILD_FLAGS=$(BUILD_FLAGS)  (e.g., BUILD_FLAGS=--fakeroot)"
 
 list:
@@ -80,6 +89,9 @@ meme:
 meme_mpi:
 	$(CONTAINER_ENGINE) build $(BUILD_FLAGS) $(SIF_DIR)/$(MEME_MPI_SIF) meme/meme_5.5.8_mpi.def
 
+qc_trim_toolkit:
+	$(CONTAINER_ENGINE) build $(BUILD_FLAGS) $(SIF_DIR)/$(QC_TRIM_TOOLKIT_SIF) qc_trim_toolkit/qc_trim_toolkit_1.0.def
+
 rnaseq_toolkit:
 	$(CONTAINER_ENGINE) build $(BUILD_FLAGS) $(SIF_DIR)/$(RNASEQ_TOOLKIT_SIF) rnaseq_toolkit/rnaseq_toolkit_1.0.def
 
@@ -88,8 +100,56 @@ scriptmanager_samtools:
 
 build-all: $(CONTAINERS)
 
+test-aligner_toolkit:
+	CONTAINER_ENGINE=$(CONTAINER_ENGINE) bash tests/test_aligner_toolkit.sh $(SIF_DIR)/$(ALIGNER_TOOLKIT_SIF)
+
 test-bedtools:
 	CONTAINER_ENGINE=$(CONTAINER_ENGINE) bash tests/test_bedtools.sh $(SIF_DIR)/$(BEDTOOLS_SIF)
+
+test-bowtie2:
+	CONTAINER_ENGINE=$(CONTAINER_ENGINE) bash tests/test_bowtie2.sh $(SIF_DIR)/$(BOWTIE2_SIF)
+
+test-deeptools:
+	CONTAINER_ENGINE=$(CONTAINER_ENGINE) bash tests/test_deeptools.sh $(SIF_DIR)/$(DEEPTOOLS_SIF)
+
+test-fithichip:
+	CONTAINER_ENGINE=$(CONTAINER_ENGINE) bash tests/test_fithichip.sh $(SIF_DIR)/$(FITHICHIP_SIF)
+
+test-meme:
+	CONTAINER_ENGINE=$(CONTAINER_ENGINE) bash tests/test_meme.sh $(SIF_DIR)/$(MEME_SIF)
+
+test-meme_mpi:
+	CONTAINER_ENGINE=$(CONTAINER_ENGINE) bash tests/test_meme_mpi.sh $(SIF_DIR)/$(MEME_MPI_SIF)
+
+test-qc_trim_toolkit:
+	CONTAINER_ENGINE=$(CONTAINER_ENGINE) bash tests/test_qc_trim_toolkit.sh $(SIF_DIR)/$(QC_TRIM_TOOLKIT_SIF)
+
+test-rnaseq_toolkit:
+	CONTAINER_ENGINE=$(CONTAINER_ENGINE) bash tests/test_rnaseq_toolkit.sh $(SIF_DIR)/$(RNASEQ_TOOLKIT_SIF)
+
+test-scriptmanager_samtools:
+	CONTAINER_ENGINE=$(CONTAINER_ENGINE) bash tests/test_scriptmanager_samtools.sh $(SIF_DIR)/$(SCRIPTMANAGER_SAMTOOLS_SIF)
+
+test-functional-all:
+	@set -e; \
+	for target in $(CONTAINERS); do \
+		case "$$target" in \
+			aligner_toolkit)        sif="$(ALIGNER_TOOLKIT_SIF)" ;; \
+			bedtools)               sif="$(BEDTOOLS_SIF)" ;; \
+			bowtie2)                sif="$(BOWTIE2_SIF)" ;; \
+			deeptools)              sif="$(DEEPTOOLS_SIF)" ;; \
+			fithichip)              sif="$(FITHICHIP_SIF)" ;; \
+			meme)                   sif="$(MEME_SIF)" ;; \
+			meme_mpi)               sif="$(MEME_MPI_SIF)" ;; \
+			qc_trim_toolkit)        sif="$(QC_TRIM_TOOLKIT_SIF)" ;; \
+			rnaseq_toolkit)         sif="$(RNASEQ_TOOLKIT_SIF)" ;; \
+			scriptmanager_samtools) sif="$(SCRIPTMANAGER_SAMTOOLS_SIF)" ;; \
+		esac; \
+		if [ -f "$(SIF_DIR)/$$sif" ]; then \
+			echo "=== Functional testing $(SIF_DIR)/$$sif ==="; \
+			CONTAINER_ENGINE=$(CONTAINER_ENGINE) bash "tests/test_$${target}.sh" "$(SIF_DIR)/$$sif"; \
+		fi; \
+	done
 
 test-all:
 	@set -e; \
@@ -97,6 +157,14 @@ test-all:
 		if [ -f "$(SIF_DIR)/$$s" ]; then \
 			echo "=== Testing $(SIF_DIR)/$$s ==="; \
 			$(CONTAINER_ENGINE) test "$(SIF_DIR)/$$s"; \
+		fi; \
+	done
+
+manifests:
+	@set -e; \
+	for s in $(ALL_SIFS); do \
+		if [ -f "$(SIF_DIR)/$$s" ]; then \
+			CONTAINER_ENGINE=$(CONTAINER_ENGINE) bash scripts/export_manifest.sh "$(SIF_DIR)/$$s" "$(MANIFEST_DIR)"; \
 		fi; \
 	done
 

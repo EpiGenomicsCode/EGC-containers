@@ -8,9 +8,18 @@ Portable container packaging [deepTools](https://deeptools.readthedocs.io/en/lat
 
 - **Definition file:** [`deeptools_3.5.6.def`](deeptools_3.5.6.def)
 - **Output image:** `deeptools_3.5.6.sif`
-- **Base image:** `continuumio/miniconda3:23.5.2-0`
-- **Pinned software:** `deeptools=3.5.6`
+- **GHCR URI:** `oras://ghcr.io/epigenomicscode/egc-containers/deeptools:3.5.6`
+- **Base image:** `mambaorg/micromamba:2.3.0-debian12-slim` (strict `conda-forge` + `bioconda` channels)
+- **Pinned software:** `deeptools=3.5.6`, `python=3.11`
 - **Install location:** `/opt/conda/bin` (on `PATH`)
+
+---
+
+## Pulling the Pre-Built Container (GHCR)
+
+```bash
+apptainer pull deeptools_3.5.6.sif oras://ghcr.io/epigenomicscode/egc-containers/deeptools:3.5.6
+```
 
 ---
 
@@ -20,9 +29,10 @@ Portable container packaging [deepTools](https://deeptools.readthedocs.io/en/lat
 # Build the container image
 apptainer build deeptools_3.5.6.sif deeptools_3.5.6.def
 
-# Run built-in smoke tests and inspect labels
+# Run built-in smoke tests, inspect labels, and view the embedded package manifest
 apptainer test deeptools_3.5.6.sif
 apptainer inspect --labels deeptools_3.5.6.sif
+apptainer exec deeptools_3.5.6.sif cat /opt/egc-manifest.txt
 ```
 
 ---

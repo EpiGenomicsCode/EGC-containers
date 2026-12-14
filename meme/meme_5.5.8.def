@@ -1,23 +1,28 @@
 Bootstrap: docker
-From: ubuntu:22.04
+From: mambaorg/micromamba:2.3.0-debian12-slim
+
 %labels
     Author William KM Lai
-    Version 1.0
+    Version 1.1.0
     Software meme=5.5.8
-    Description "MEME Suite 5.5.8 container (Bioconda install via Miniconda/mamba)"
+    Description "MEME Suite 5.5.8 container built via micromamba (conda-forge + bioconda)"
     org.opencontainers.image.vendor "EpiGenomicsCode"
     org.opencontainers.image.licenses "MIT"
     org.opencontainers.image.source "https://github.com/EpiGenomicsCode/EGC-containers"
+
 %help
-    This container installs MEME Suite v5.5.8 via conda (bioconda).
+    Apptainer/Singularity container with MEME Suite v5.5.8 installed via micromamba
+    (single-node build with Ghostscript and ImageMagick for logo rendering).
+
     Usage:
-      singularity shell meme_5.5.8.sif
-      singularity exec meme_5.5.8.sif meme-chip -h
-      singularity run meme_5.5.8.sif
+      apptainer shell meme_5.5.8.sif
+      apptainer exec meme_5.5.8.sif meme input.fa -dna -oc meme_out/
+      apptainer exec meme_5.5.8.sif meme-chip -h
+      apptainer run meme_5.5.8.sif
+
 %environment
-    export CONDA_DIR=/opt/conda
-    export MEME_CONDA_ENV=meme
-    export PATH=/usr/local/bin:$CONDA_DIR/envs/meme/bin:$CONDA_DIR/bin:$PATH
+    export MAMBA_ROOT_PREFIX=/opt/conda
+    export PATH=/opt/conda/bin:$PATH
     export LANG=C.UTF-8
     export LC_ALL=C.UTF-8
     export PYTHONNOUSERSITE=1
@@ -25,58 +30,61 @@ From: ubuntu:22.04
     unset LD_LIBRARY_PATH
     unset PERL5LIB
     unset PERL_LOCAL_LIB_ROOT
+
 %post
-    set -e -x
-    apt-get update && apt-get install -y --no-install-recommends \
-        wget ca-certificates bzip2 curl git \
-        build-essential libssl-dev libbz2-dev liblzma-dev \
-        zlib1g-dev libncurses5-dev libncursesw5-dev sudo \
-        && apt-get clean && rm -rf /var/lib/apt/lists/*
-    CONDA_DIR=/opt/conda
-    MINICONDA_INSTALLER=Miniconda3-latest-Linux-x86_64.sh
-    wget --no-verbose https://repo.anaconda.com/miniconda/$MINICONDA_INSTALLER -O /tmp/$MINICONDA_INSTALLER
-    bash /tmp/$MINICONDA_INSTALLER -b -p $CONDA_DIR
-    rm -f /tmp/$MINICONDA_INSTALLER
-    export PATH=$CONDA_DIR/bin:$PATH
-    # Remove defaults to avoid TOS prompt
-    $CONDA_DIR/bin/conda config --system --remove channels defaults || true
-    $CONDA_DIR/bin/conda config --system --add channels conda-forge
-    $CONDA_DIR/bin/conda config --set always_yes yes --set changeps1 no
-    # Install mamba from conda-forge
-    $CONDA_DIR/bin/conda install -c conda-forge mamba
-    # Install MEME pinned version from bioconda + conda-forge
-    # Include ghostscript and imagemagick so MEME can convert EPS to PNG
-    $CONDA_DIR/bin/mamba create -n meme -c conda-forge -c bioconda -y "meme=5.5.8-0" ghostscript imagemagick
-    $CONDA_DIR/bin/conda clean -afy
-    mkdir -p /usr/local/bin
-    for f in $CONDA_DIR/envs/meme/bin/* ; do
-        if [ -f "$f" ] && [ -x "$f" ]; then
-            ln -s "$f" /usr/local/bin/$(basename "$f") || true
-        fi
-    done
-    if [ -x "/usr/local/bin/meme" ]; then
-        echo "MEME v5.5.8 installed at /usr/local/bin/meme"
-    else
-        echo "Warning: MEME binary not found"
-    fi
+    set -e
+    export MAMBA_ROOT_PREFIX=/opt/conda
+    export PATH=/opt/conda/bin:$PATH
+
+    printf '%s\n' \
+        'channels:' \
+        '  - conda-forge' \
+        '  - bioconda' \
+        'channel_priority: strict' > /opt/conda/.condarc
+
+    micromamba install -y -n base \
+        -c conda-forge \
+        -c bioconda \
+        python=3.11 \
+        meme=5.5.8 \
+        ghostscript \
+        imagemagick
+
+    micromamba list -n base > /opt/egc-manifest.txt
+    chmod a+r /opt/egc-manifest.txt
+
+    micromamba clean --all --yes
+    rm -rf /opt/conda/pkgs
+    chmod -R a+rX /opt/conda
+
 %runscript
-    export CONDA_DIR=/opt/conda
-    export PATH=/usr/local/bin:$CONDA_DIR/envs/meme/bin:$CONDA_DIR/bin:$PATH
+    export MAMBA_ROOT_PREFIX=/opt/conda
+    export PATH=/opt/conda/bin:$PATH
     export LANG=C.UTF-8
     export LC_ALL=C.UTF-8
     export PYTHONNOUSERSITE=1
     unset PYTHONPATH LD_LIBRARY_PATH PERL5LIB PERL_LOCAL_LIB_ROOT
     if [ $# -eq 0 ]; then
-        echo "MEME Suite v5.5.8 environment active." >&2
+        echo "MEME Suite v5.5.8 environment active (meme_5.5.8.sif)." >&2
         exec /bin/bash --norc --noprofile
     fi
     exec "$@"
+
 %test
     set -e
-    export PATH=/usr/local/bin:/opt/conda/envs/meme/bin:/opt/conda/bin:$PATH
+    export MAMBA_ROOT_PREFIX=/opt/conda
+    export PATH=/opt/conda/bin:$PATH
     export LANG=C.UTF-8
     export LC_ALL=C.UTF-8
     export PYTHONNOUSERSITE=1
     unset PYTHONPATH LD_LIBRARY_PATH PERL5LIB PERL_LOCAL_LIB_ROOT
-    /usr/local/bin/meme -version
-    /usr/local/bin/fimo --version
+    meme -version
+    fimo --version
+    tomtom -version
+    test -s /opt/egc-manifest.txt
+    meme_bin="$(command -v meme)"
+    if ldd "$meme_bin" 2>/dev/null | grep -q "not found"; then
+        echo "ERROR: Missing shared libraries for meme" >&2
+        ldd "$meme_bin" >&2
+        exit 1
+    fi

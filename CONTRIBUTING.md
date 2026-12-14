@@ -103,7 +103,7 @@ Apptainer/Singularity bind-mounts `$HOME` and inherits host environment variable
 
 1. Follow the lowercase `snake_case` directory and `<dir>/<dir>_<version>[_<variant>].def` naming convention.
 2. Add or update `<dir>/README.md` with pinned tool versions, install paths, build command, test command, and realistic run examples.
-3. Add or update the corresponding row in the root [`README.md`](README.md) Container Catalog and target in [`Makefile`](Makefile).
+3. Add or update the corresponding entry in [`scripts/containers.json`](scripts/containers.json), the root [`README.md`](README.md) Container Catalog, and [`Makefile`](Makefile), and ensure `%post` writes the resolved package manifest to `/opt/egc-manifest.txt`.
 4. Run the static linter locally before opening a PR:
    ```bash
    make lint

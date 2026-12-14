@@ -1,0 +1,112 @@
+Bootstrap: docker
+From: mambaorg/micromamba:2.3.0-debian12-slim
+
+%labels
+    Author William KM Lai
+    Version 1.0
+    Software fastqc=0.12.1, multiqc=1.27, fastp=0.24.0, cutadapt=5.0, trim-galore=0.6.10, pigz=2.8
+    Description "Read QC and adapter trimming toolkit with FastQC (0.12.1), MultiQC (1.27), fastp (0.24.0), Cutadapt (5.0), Trim Galore (0.6.10), and pigz (2.8)"
+    org.opencontainers.image.vendor "EpiGenomicsCode"
+    org.opencontainers.image.licenses "MIT"
+    org.opencontainers.image.source "https://github.com/EpiGenomicsCode/EGC-containers"
+
+%help
+    Apptainer/Singularity container for FASTQ quality control, adapter trimming,
+    and aggregated QC reporting built via micromamba.
+
+    Includes:
+      - FastQC 0.12.1
+      - MultiQC 1.27
+      - fastp 0.24.0
+      - Cutadapt 5.0
+      - Trim Galore 0.6.10
+      - pigz 2.8
+
+    Usage:
+      apptainer exec qc_trim_toolkit_1.0.sif fastqc -t 4 -o qc_out/ R1.fq.gz R2.fq.gz
+      apptainer exec qc_trim_toolkit_1.0.sif fastp -i R1.fq.gz -I R2.fq.gz -o R1.trim.fq.gz -O R2.trim.fq.gz
+      apptainer exec qc_trim_toolkit_1.0.sif trim_galore --paired --cores 4 R1.fq.gz R2.fq.gz
+      apptainer exec qc_trim_toolkit_1.0.sif multiqc qc_out/ -o multiqc_report/
+
+%environment
+    export MAMBA_ROOT_PREFIX=/opt/conda
+    export PATH=/opt/conda/bin:$PATH
+    export LC_ALL=C.UTF-8
+    export LANG=C.UTF-8
+    export PYTHONNOUSERSITE=1
+    unset PYTHONPATH
+    unset LD_LIBRARY_PATH
+    unset PERL5LIB
+    unset PERL_LOCAL_LIB_ROOT
+
+%post
+    set -e
+    export MAMBA_ROOT_PREFIX=/opt/conda
+    export PATH=/opt/conda/bin:$PATH
+
+    printf '%s\n' \
+        'channels:' \
+        '  - conda-forge' \
+        '  - bioconda' \
+        'channel_priority: strict' > /opt/conda/.condarc
+
+    micromamba install -y -n base \
+        -c conda-forge \
+        -c bioconda \
+        python=3.11 \
+        "setuptools<80" \
+        fastqc=0.12.1 \
+        multiqc=1.27 \
+        fastp=0.24.0 \
+        cutadapt=5.0 \
+        trim-galore=0.6.10 \
+        pigz=2.8
+
+    micromamba list -n base > /opt/egc-manifest.txt
+    chmod a+r /opt/egc-manifest.txt
+
+    micromamba clean --all --yes
+    rm -rf /opt/conda/pkgs
+    chmod -R a+rX /opt/conda
+
+%runscript
+    if [ $# -eq 0 ]; then
+        echo "QC & trimming toolkit container (qc_trim_toolkit_1.0.sif)"
+        echo "Includes:"
+        echo "  - FastQC 0.12.1"
+        echo "  - MultiQC 1.27"
+        echo "  - fastp 0.24.0"
+        echo "  - Cutadapt 5.0"
+        echo "  - Trim Galore 0.6.10"
+        echo "  - pigz 2.8"
+        echo ""
+        echo "Examples:"
+        echo "  fastqc --version"
+        echo "  fastp --version"
+        echo "  cutadapt --version"
+        echo "  trim_galore --version"
+        echo "  multiqc --version"
+        exit 0
+    fi
+    exec "$@"
+
+%test
+    set -e
+    export MAMBA_ROOT_PREFIX=/opt/conda
+    export PATH=/opt/conda/bin:$PATH
+    export LC_ALL=C.UTF-8
+    export PYTHONNOUSERSITE=1
+    unset PYTHONPATH LD_LIBRARY_PATH PERL5LIB PERL_LOCAL_LIB_ROOT
+    fastqc --version
+    multiqc --version
+    fastp --version
+    cutadapt --version
+    trim_galore --version
+    pigz --version
+    test -s /opt/egc-manifest.txt
+    fastp_bin="$(command -v fastp)"
+    if ldd "$fastp_bin" 2>/dev/null | grep -q "not found"; then
+        echo "ERROR: Missing shared libraries for fastp" >&2
+        ldd "$fastp_bin" >&2
+        exit 1
+    fi

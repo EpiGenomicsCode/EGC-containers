@@ -1,0 +1,92 @@
+[
+  {
+    "target": "aligner_toolkit",
+    "dir": "aligner_toolkit",
+    "def_file": "aligner_toolkit/aligner_toolkit_1.1.def",
+    "sif": "aligner_toolkit_1.1.sif",
+    "oras_repo": "aligner_toolkit",
+    "oras_tag": "1.1",
+    "test_script": "tests/test_aligner_toolkit.sh"
+  },
+  {
+    "target": "bedtools",
+    "dir": "bedtools",
+    "def_file": "bedtools/bedtools_2.31.1.def",
+    "sif": "bedtools_2.31.1.sif",
+    "oras_repo": "bedtools",
+    "oras_tag": "2.31.1",
+    "test_script": "tests/test_bedtools.sh"
+  },
+  {
+    "target": "bowtie2",
+    "dir": "bowtie2",
+    "def_file": "bowtie2/bowtie2_2.5.4.def",
+    "sif": "bowtie2_2.5.4.sif",
+    "oras_repo": "bowtie2",
+    "oras_tag": "2.5.4",
+    "test_script": "tests/test_bowtie2.sh"
+  },
+  {
+    "target": "deeptools",
+    "dir": "deeptools",
+    "def_file": "deeptools/deeptools_3.5.6.def",
+    "sif": "deeptools_3.5.6.sif",
+    "oras_repo": "deeptools",
+    "oras_tag": "3.5.6",
+    "test_script": "tests/test_deeptools.sh"
+  },
+  {
+    "target": "fithichip",
+    "dir": "fithichip",
+    "def_file": "fithichip/fithichip_11.0.def",
+    "sif": "fithichip_11.0.sif",
+    "oras_repo": "fithichip",
+    "oras_tag": "11.0",
+    "test_script": "tests/test_fithichip.sh"
+  },
+  {
+    "target": "meme",
+    "dir": "meme",
+    "def_file": "meme/meme_5.5.8.def",
+    "sif": "meme_5.5.8.sif",
+    "oras_repo": "meme",
+    "oras_tag": "5.5.8",
+    "test_script": "tests/test_meme.sh"
+  },
+  {
+    "target": "meme_mpi",
+    "dir": "meme",
+    "def_file": "meme/meme_5.5.8_mpi.def",
+    "sif": "meme_5.5.8_mpi.sif",
+    "oras_repo": "meme_mpi",
+    "oras_tag": "5.5.8",
+    "test_script": "tests/test_meme_mpi.sh"
+  },
+  {
+    "target": "qc_trim_toolkit",
+    "dir": "qc_trim_toolkit",
+    "def_file": "qc_trim_toolkit/qc_trim_toolkit_1.0.def",
+    "sif": "qc_trim_toolkit_1.0.sif",
+    "oras_repo": "qc_trim_toolkit",
+    "oras_tag": "1.0",
+    "test_script": "tests/test_qc_trim_toolkit.sh"
+  },
+  {
+    "target": "rnaseq_toolkit",
+    "dir": "rnaseq_toolkit",
+    "def_file": "rnaseq_toolkit/rnaseq_toolkit_1.0.def",
+    "sif": "rnaseq_toolkit_1.0.sif",
+    "oras_repo": "rnaseq_toolkit",
+    "oras_tag": "1.0",
+    "test_script": "tests/test_rnaseq_toolkit.sh"
+  },
+  {
+    "target": "scriptmanager_samtools",
+    "dir": "scriptmanager_samtools",
+    "def_file": "scriptmanager_samtools/scriptmanager_samtools_1.3.def",
+    "sif": "scriptmanager_samtools_1.3.sif",
+    "oras_repo": "scriptmanager_samtools",
+    "oras_tag": "1.3",
+    "test_script": "tests/test_scriptmanager_samtools.sh"
+  }
+]

@@ -1,0 +1,269 @@
+name: CI Build, Test & Publish
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "aligner_toolkit/**"
+      - "bedtools/**"
+      - "bowtie2/**"
+      - "deeptools/**"
+      - "fithichip/**"
+      - "meme/**"
+      - "qc_trim_toolkit/**"
+      - "rnaseq_toolkit/**"
+      - "scriptmanager_samtools/**"
+      - "tests/**"
+      - "scripts/**"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    paths:
+      - "aligner_toolkit/**"
+      - "bedtools/**"
+      - "bowtie2/**"
+      - "deeptools/**"
+      - "fithichip/**"
+      - "meme/**"
+      - "qc_trim_toolkit/**"
+      - "rnaseq_toolkit/**"
+      - "scriptmanager_samtools/**"
+      - "tests/**"
+      - "scripts/**"
+      - ".github/workflows/ci.yml"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Container target to build ('all' or a specific target name from scripts/containers.json)"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - aligner_toolkit
+          - bedtools
+          - bowtie2
+          - deeptools
+          - fithichip
+          - meme
+          - meme_mpi
+          - qc_trim_toolkit
+          - rnaseq_toolkit
+          - scriptmanager_samtools
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Lint & select container matrix
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+      has_targets: ${{ steps.select.outputs.has_targets }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate .def syntax, naming conventions, READMEs, and registry catalog
+        run: python3 scripts/validate_defs.py
+
+      - name: Compute affected container matrix
+        id: select
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DISPATCH_TARGET: ${{ inputs.target || 'all' }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
+          PUSH_BEFORE_SHA: ${{ github.event.before || '' }}
+        run: |
+          python3 - << 'PY'
+          import json, os, subprocess
+
+          with open("scripts/containers.json", "r", encoding="utf-8") as fh:
+              catalog = json.load(fh)
+
+          event = os.environ["EVENT_NAME"]
+          selected = []
+
+          if event == "workflow_dispatch":
+              target = os.environ.get("DISPATCH_TARGET", "all")
+              if target == "all":
+                  selected = catalog
+              else:
+                  selected = [c for c in catalog if c["target"] == target]
+          else:
+              base = ""
+              if event == "pull_request":
+                  base = os.environ.get("PR_BASE_SHA", "")
+              elif event == "push":
+                  before = os.environ.get("PUSH_BEFORE_SHA", "")
+                  if before and set(before) != {"0"}:
+                      base = before
+
+              changed = []
+              if base:
+                  proc = subprocess.run(
+                      ["git", "diff", "--name-only", f"{base}...HEAD"],
+                      text=True,
+                      capture_output=True,
+                  )
+                  if proc.returncode == 0:
+                      changed = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+                  else:
+                      # Fallback if before SHA is unavailable in shallow/rebased history
+                      changed = ["__ALL__"]
+              else:
+                  changed = ["__ALL__"]
+
+              shared_triggers = (
+                  "__ALL__",
+                  ".github/workflows/ci.yml",
+                  "scripts/containers.json",
+                  "scripts/export_manifest.sh",
+              )
+              if any(
+                  p in shared_triggers or p.startswith("tests/data/")
+                  for p in changed
+              ):
+                  selected = catalog
+              else:
+                  for item in catalog:
+                      prefix = item["dir"] + "/"
+                      if any(
+                          p.startswith(prefix) or p == item["test_script"]
+                          for p in changed
+                      ):
+                          selected.append(item)
+
+          matrix_json = json.dumps({"include": selected}, separators=(",", ":"))
+          has_targets = "true" if selected else "false"
+          print(f"Selected {len(selected)} target(s): {[c['target'] for c in selected]}")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"matrix={matrix_json}\n")
+              out.write(f"has_targets={has_targets}\n")
+          PY
+
+  build-test-publish:
+    name: Build, test & publish (${{ matrix.target }})
+    needs: prepare
+    if: needs.prepare.outputs.has_targets == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.prepare.outputs.matrix) }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free runner disk space for large container builds
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h
+
+      - name: Install Apptainer and FUSE mount helpers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends software-properties-common
+          sudo add-apt-repository -y ppa:apptainer/ppa
+          sudo add-apt-repository -y universe
+          sudo apt-get update
+          sudo apt-get install -y apptainer squashfuse fuse2fs fuse-overlayfs
+          sudo modprobe fuse || true
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          apptainer --version
+
+      - name: Build ${{ matrix.sif }}
+        run: |
+          sudo apptainer build "${{ matrix.sif }}" "${{ matrix.def_file }}"
+          sudo chown "$(id -u):$(id -g)" "${{ matrix.sif }}"
+
+      - name: Run %test and toy-data functional tests
+        run: bash "${{ matrix.test_script }}" "${{ matrix.sif }}"
+
+      - name: Export package manifest
+        run: bash scripts/export_manifest.sh "${{ matrix.sif }}" manifests/
+
+      - name: Upload manifest artifact (90-day retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: manifest-${{ matrix.target }}
+          path: manifests/*.manifest.txt
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Write build and manifest summary
+        run: |
+          SIF="${{ matrix.sif }}"
+          MANIFEST_FILE="manifests/${SIF%.sif}.manifest.txt"
+          SHA256="$(sha256sum "$SIF" | awk '{print $1}')"
+          {
+            echo "## Build Summary: \`${SIF}\`"
+            echo ""
+            echo "- **Target:** \`${{ matrix.target }}\`"
+            echo "- **Recipe:** \`${{ matrix.def_file }}\`"
+            echo "- **Image size:** $(du -h "$SIF" | cut -f1)"
+            echo "- **SHA256:** \`${SHA256}\`"
+            echo ""
+            echo '```text'
+            apptainer inspect --labels "$SIF"
+            echo '```'
+            echo ""
+            echo "<details>"
+            echo "<summary>Package manifest (<code>/opt/egc-manifest.txt</code>)</summary>"
+            echo ""
+            echo '```text'
+            cat "$MANIFEST_FILE"
+            echo '```'
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        if: github.event_name != 'pull_request'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          printf '%s\n' "$GHCR_TOKEN" | apptainer registry login \
+            --username "$GHCR_USER" \
+            --password-stdin \
+            oras://ghcr.io
+
+      - name: Push & round-trip verify ${{ matrix.sif }} on GHCR
+        if: github.event_name != 'pull_request'
+        run: |
+          SIF="${{ matrix.sif }}"
+          REPO_LC="$(printf '%s' "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          ORAS_URI="oras://ghcr.io/${REPO_LC}/${{ matrix.oras_repo }}:${{ matrix.oras_tag }}"
+          SHA256="$(sha256sum "${SIF}" | awk '{print $1}')"
+
+          echo "Pushing ${SIF} to ${ORAS_URI}"
+          apptainer push "${SIF}" "${ORAS_URI}"
+
+          echo "Verifying round-trip pull from ${ORAS_URI}"
+          VERIFY_DIR="$(mktemp -d)"
+          trap 'rm -rf "${VERIFY_DIR}"' EXIT
+          apptainer pull "${VERIFY_DIR}/${SIF}" "${ORAS_URI}"
+          PULLED_SHA256="$(sha256sum "${VERIFY_DIR}/${SIF}" | awk '{print $1}')"
+          if [ "${SHA256}" != "${PULLED_SHA256}" ]; then
+            echo "ERROR: Pulled SIF SHA256 (${PULLED_SHA256}) != pushed SIF SHA256 (${SHA256})" >&2
+            exit 1
+          fi
+          echo "Verified round-trip SHA256: ${SHA256}"
+
+          {
+            echo ""
+            echo "### GHCR Registry Artifact Published"
+            echo "- **ORAS URI:** \`${ORAS_URI}\`"
+            echo "- **SHA256:** \`${SHA256}\`"
+            echo "- **Download command:**"
+            echo '```bash'
+            echo "apptainer pull ${SIF} ${ORAS_URI}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

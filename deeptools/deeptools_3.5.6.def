@@ -1,61 +1,74 @@
 Bootstrap: docker
-From: continuumio/miniconda3:23.5.2-0
+From: mambaorg/micromamba:2.3.0-debian12-slim
+
+%labels
+    Author William KM Lai
+    Version 1.1.0
+    Software deeptools=3.5.6, python=3.11
+    Description "Minimal deepTools 3.5.6 container built via micromamba (conda-forge + bioconda)"
+    org.opencontainers.image.vendor "EpiGenomicsCode"
+    org.opencontainers.image.licenses "MIT"
+    org.opencontainers.image.source "https://github.com/EpiGenomicsCode/EGC-containers"
 
 %help
-    Singularity container with deepTools installed via bioconda.
+    Apptainer/Singularity container with deepTools v3.5.6 installed via micromamba.
 
     Example commands:
-
-      bamCoverage \
+      apptainer exec deeptools_3.5.6.sif bamCoverage \
         -b input.bam \
         -o coverage.bw \
         --binSize 10 \
         --normalizeUsing CPM
 
-      bamCompare \
+      apptainer exec deeptools_3.5.6.sif bamCompare \
         -b1 treatment.bam \
         -b2 control.bam \
         -o log2ratio.bw \
         --operation log2
 
-      computeMatrix reference-point \
+      apptainer exec deeptools_3.5.6.sif computeMatrix reference-point \
         -S coverage.bw \
         -R genes.bed \
         -o matrix.gz
 
-%labels
-    Author William KM Lai
-    Version 1.0
-    Software deeptools=3.5.6
-    Description "Apptainer/Singularity container with deepTools (3.5.6) from Bioconda"
-    org.opencontainers.image.vendor "EpiGenomicsCode"
-    org.opencontainers.image.licenses "MIT"
-    org.opencontainers.image.source "https://github.com/EpiGenomicsCode/EGC-containers"
-
-%post
-    # Configure conda channels
-    conda config --add channels defaults
-    conda config --add channels bioconda
-    conda config --add channels conda-forge
-
-    # Install deepTools
-    conda install -y \
-        deeptools=3.5.6
-
-    # Clean up to reduce image size
-    conda clean -afy
-
 %environment
+    export MAMBA_ROOT_PREFIX=/opt/conda
     export PATH=/opt/conda/bin:$PATH
     export LC_ALL=C.UTF-8
     export LANG=C.UTF-8
     export PYTHONNOUSERSITE=1
+    export MPLBACKEND=Agg
     unset PYTHONPATH
     unset LD_LIBRARY_PATH
 
+%post
+    set -e
+    export MAMBA_ROOT_PREFIX=/opt/conda
+    export PATH=/opt/conda/bin:$PATH
+
+    printf '%s\n' \
+        'channels:' \
+        '  - conda-forge' \
+        '  - bioconda' \
+        'channel_priority: strict' > /opt/conda/.condarc
+
+    micromamba install -y -n base \
+        -c conda-forge \
+        -c bioconda \
+        python=3.11 \
+        "setuptools<80" \
+        deeptools=3.5.6
+
+    micromamba list -n base > /opt/egc-manifest.txt
+    chmod a+r /opt/egc-manifest.txt
+
+    micromamba clean --all --yes
+    rm -rf /opt/conda/pkgs
+    chmod -R a+rX /opt/conda
+
 %runscript
     if [ $# -eq 0 ]; then
-        echo "deepTools container"
+        echo "deepTools container (deeptools_3.5.6.sif)"
         echo "Includes:"
         echo "  - deepTools 3.5.6"
         echo ""
@@ -67,16 +80,18 @@ From: continuumio/miniconda3:23.5.2-0
         echo "  plotProfile"
         echo ""
         echo "Example:"
-        echo "  bamCoverage --help"
+        echo "  apptainer exec deeptools_3.5.6.sif bamCoverage --help"
         exit 0
     fi
     exec "$@"
 
 %test
     set -e
+    export MAMBA_ROOT_PREFIX=/opt/conda
     export PATH=/opt/conda/bin:$PATH
     export LC_ALL=C.UTF-8
     export PYTHONNOUSERSITE=1
+    export MPLBACKEND=Agg
     unset PYTHONPATH LD_LIBRARY_PATH
     deeptools --version
     bamCoverage --version
@@ -84,3 +99,4 @@ From: continuumio/miniconda3:23.5.2-0
     computeMatrix --version
     plotHeatmap --version
     plotProfile --version
+    test -s /opt/egc-manifest.txt

@@ -7,8 +7,10 @@ Included upstream software:
 - [Salmon](https://github.com/COMBINE-lab/salmon) (`v1.10.3`)
 - [Kallisto](https://github.com/pachterlab/kallisto) (`v0.51.1`)
 - [samtools](https://www.htslib.org/) (`v1.21`)
+- [HTSlib](https://www.htslib.org/) (`v1.21`: `bgzip`, `tabix`)
 - [HTSeq](https://htseq.readthedocs.io/en/latest/) (`v2.0.9`)
 - [Subread (`featureCounts`)](https://subread.sourceforge.net/) (`v2.1.1`)
+- [pigz](https://zlib.net/pigz/) (`v2.8`)
 
 ---
 
@@ -16,8 +18,17 @@ Included upstream software:
 
 - **Definition file:** [`rnaseq_toolkit_1.0.def`](rnaseq_toolkit_1.0.def)
 - **Output image:** `rnaseq_toolkit_1.0.sif`
-- **Base image:** `continuumio/miniconda3:23.5.2-0`
+- **GHCR URI:** `oras://ghcr.io/epigenomicscode/egc-containers/rnaseq_toolkit:1.0`
+- **Base image:** `mambaorg/micromamba:2.3.0-debian12-slim` (strict `conda-forge` + `bioconda` channels)
 - **Install location:** `/opt/conda/bin` (on `PATH`)
+
+---
+
+## Pulling the Pre-Built Container (GHCR)
+
+```bash
+apptainer pull rnaseq_toolkit_1.0.sif oras://ghcr.io/epigenomicscode/egc-containers/rnaseq_toolkit:1.0
+```
 
 ---
 
@@ -27,9 +38,10 @@ Included upstream software:
 # Build the container image
 apptainer build rnaseq_toolkit_1.0.sif rnaseq_toolkit_1.0.def
 
-# Run built-in smoke tests and inspect labels
+# Run built-in smoke tests, inspect labels, and view the embedded package manifest
 apptainer test rnaseq_toolkit_1.0.sif
 apptainer inspect --labels rnaseq_toolkit_1.0.sif
+apptainer exec rnaseq_toolkit_1.0.sif cat /opt/egc-manifest.txt
 ```
 
 ---

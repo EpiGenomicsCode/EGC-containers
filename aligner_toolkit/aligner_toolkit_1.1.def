@@ -1,37 +1,27 @@
 Bootstrap: docker
-From: continuumio/miniconda3:23.5.2-0
-
-%help
-    Singularity container with bowtie2, samtools, bwa, minimap2, STAR, and Picard installed via bioconda.
+From: mambaorg/micromamba:2.3.0-debian12-slim
 
 %labels
     Author William KM Lai
     Version 1.1
-    Software bowtie2=2.5.4, samtools=1.21, bwa=0.7.18, minimap2=2.28, star=2.7.11b, picard=3.1.1
-    Description "Apptainer/Singularity container with bowtie2 (2.5.4), samtools (1.21), bwa (0.7.18), minimap2 (2.28), STAR (2.7.11b), and picard (3.1.1)"
+    Software bowtie2=2.5.4, samtools=1.21, htslib=1.21, bwa=0.7.18, minimap2=2.28, star=2.7.11b, picard=3.1.1, pigz=2.8
+    Description "Alignment toolkit container with bowtie2 (2.5.4), samtools (1.21), htslib (1.21), bwa (0.7.18), minimap2 (2.28), STAR (2.7.11b), picard (3.1.1), and pigz (2.8)"
     org.opencontainers.image.vendor "EpiGenomicsCode"
     org.opencontainers.image.licenses "MIT"
     org.opencontainers.image.source "https://github.com/EpiGenomicsCode/EGC-containers"
 
-%post
-    # Configure conda channels
-    conda config --add channels defaults
-    conda config --add channels bioconda
-    conda config --add channels conda-forge
+%help
+    Apptainer/Singularity alignment toolkit container with Bowtie2, samtools,
+    HTSlib (bgzip/tabix), BWA, minimap2, STAR, Picard, and pigz installed via micromamba.
 
-    # Install explicit versions of aligners + tools
-    conda install -y \
-        bowtie2=2.5.4 \
-        samtools=1.21 \
-        bwa=0.7.18 \
-        minimap2=2.28 \
-        star=2.7.11b \
-        picard=3.1.1
-
-    # Clean up to reduce image size
-    conda clean -afy
+    Usage:
+      apptainer exec aligner_toolkit_1.1.sif bowtie2 --version
+      apptainer exec aligner_toolkit_1.1.sif samtools --version
+      apptainer exec aligner_toolkit_1.1.sif bwa mem ref.fa R1.fq R2.fq
+      apptainer exec aligner_toolkit_1.1.sif picard MarkDuplicates --help
 
 %environment
+    export MAMBA_ROOT_PREFIX=/opt/conda
     export PATH=/opt/conda/bin:$PATH
     export LC_ALL=C.UTF-8
     export LANG=C.UTF-8
@@ -41,16 +31,49 @@ From: continuumio/miniconda3:23.5.2-0
     unset PERL5LIB
     unset PERL_LOCAL_LIB_ROOT
 
+%post
+    set -e
+    export MAMBA_ROOT_PREFIX=/opt/conda
+    export PATH=/opt/conda/bin:$PATH
+
+    printf '%s\n' \
+        'channels:' \
+        '  - conda-forge' \
+        '  - bioconda' \
+        'channel_priority: strict' > /opt/conda/.condarc
+
+    micromamba install -y -n base \
+        -c conda-forge \
+        -c bioconda \
+        python=3.11 \
+        bowtie2=2.5.4 \
+        samtools=1.21 \
+        htslib=1.21 \
+        bwa=0.7.18 \
+        minimap2=2.28 \
+        star=2.7.11b \
+        picard=3.1.1 \
+        pigz=2.8
+
+    micromamba list -n base > /opt/egc-manifest.txt
+    chmod a+r /opt/egc-manifest.txt
+
+    micromamba clean --all --yes
+    rm -rf /opt/conda/pkgs
+    chmod -R a+rX /opt/conda
+
 %runscript
     if [ $# -eq 0 ]; then
-        echo "Alignment toolkit container"
+        echo "Alignment toolkit container (aligner_toolkit_1.1.sif)"
         echo "Includes:"
         echo "  - bowtie2 2.5.4"
         echo "  - samtools 1.21"
+        echo "  - htslib 1.21 (bgzip, tabix)"
         echo "  - bwa 0.7.18"
         echo "  - minimap2 2.28"
         echo "  - STAR 2.7.11b"
         echo "  - picard 3.1.1"
+        echo "  - pigz 2.8"
         echo ""
         echo "Examples:"
         echo "  bowtie2 --version"
@@ -65,15 +88,28 @@ From: continuumio/miniconda3:23.5.2-0
 
 %test
     set -e
+    export MAMBA_ROOT_PREFIX=/opt/conda
     export PATH=/opt/conda/bin:$PATH
     export LC_ALL=C.UTF-8
     export PYTHONNOUSERSITE=1
     unset PYTHONPATH LD_LIBRARY_PATH PERL5LIB PERL_LOCAL_LIB_ROOT
     bowtie2 --version
     samtools --version
+    bgzip --version
+    tabix --version
     bwa_out="$(bwa 2>&1 || true)"
     printf '%s\n' "$bwa_out" | grep -q "Version:"
     minimap2 --version
     STAR --version
     picard_out="$(picard MarkDuplicates --version 2>&1 || true)"
     printf '%s\n' "$picard_out" | grep -q "3.1.1"
+    pigz --version
+    test -s /opt/egc-manifest.txt
+    for tool in samtools STAR; do
+        tool_bin="$(command -v "$tool")"
+        if ldd "$tool_bin" 2>/dev/null | grep -q "not found"; then
+            echo "ERROR: Missing shared libraries for $tool" >&2
+            ldd "$tool_bin" >&2
+            exit 1
+        fi
+    done
