@@ -1,7 +1,9 @@
 CONTAINER_ENGINE ?= $(shell command -v apptainer 2>/dev/null || command -v singularity 2>/dev/null || echo apptainer)
 SIF_DIR ?= .
 MANIFEST_DIR ?= manifests
+GHCR_REGISTRY ?= oras://ghcr.io/epigenomicscode/egc-containers
 BUILD_FLAGS ?=
+PULL_FLAGS ?=
 
 ALIGNER_TOOLKIT_SIF        := aligner_toolkit_1.1.sif
 BEDTOOLS_SIF               := bedtools_2.31.1.sif
@@ -38,17 +40,20 @@ ALL_SIFS := \
 	$(RNASEQ_TOOLKIT_SIF) \
 	$(SCRIPTMANAGER_SAMTOOLS_SIF)
 
+PULL_TARGETS := $(addprefix pull-,$(CONTAINERS))
 TEST_TARGETS := $(addprefix test-,$(CONTAINERS))
 
-.PHONY: help list lint build-all test-all test-functional-all manifests clean $(CONTAINERS) $(TEST_TARGETS)
+.PHONY: help list lint pull-all build-all test-all test-functional-all manifests clean $(CONTAINERS) $(PULL_TARGETS) $(TEST_TARGETS)
 
 help:
-	@echo "EGC-containers build, test, and manifest targets"
+	@echo "EGC-containers pull, build, test, and manifest targets"
 	@echo ""
 	@echo "Usage:"
 	@echo "  make lint                              Validate .def syntax, naming, catalog, and READMEs"
-	@echo "  make list                              List all 10 versioned .sif build outputs"
-	@echo "  make <container>                       Build versioned <SIF_DIR>/<container>_<version>.sif"
+	@echo "  make list                              List all 10 versioned .sif outputs"
+	@echo "  make pull-<container>                  Pull pre-built .sif from GHCR into SIF_DIR (no root needed)"
+	@echo "  make pull-all                          Pull all 10 pre-built .sif images from GHCR into SIF_DIR"
+	@echo "  make <container>                       Build versioned <SIF_DIR>/<container>_<version>.sif from .def"
 	@echo "  make build-all                         Build all 10 versioned container .sif images"
 	@echo "  make test-<container>                  Run %test + toy-data functional test on one container"
 	@echo "  make test-functional-all               Run toy-data functional tests on every built .sif in SIF_DIR"
@@ -60,13 +65,58 @@ help:
 	@echo "  CONTAINER_ENGINE=$(CONTAINER_ENGINE)"
 	@echo "  SIF_DIR=$(SIF_DIR)"
 	@echo "  MANIFEST_DIR=$(MANIFEST_DIR)"
+	@echo "  GHCR_REGISTRY=$(GHCR_REGISTRY)"
 	@echo "  BUILD_FLAGS=$(BUILD_FLAGS)  (e.g., BUILD_FLAGS=--fakeroot)"
+	@echo "  PULL_FLAGS=$(PULL_FLAGS)   (e.g., PULL_FLAGS=--force)"
 
 list:
 	@printf '%s\n' $(ALL_SIFS)
 
 lint:
 	python3 scripts/validate_defs.py
+
+pull-aligner_toolkit:
+	@mkdir -p $(SIF_DIR)
+	$(CONTAINER_ENGINE) pull $(PULL_FLAGS) $(SIF_DIR)/$(ALIGNER_TOOLKIT_SIF) $(GHCR_REGISTRY)/aligner_toolkit:1.1
+
+pull-bedtools:
+	@mkdir -p $(SIF_DIR)
+	$(CONTAINER_ENGINE) pull $(PULL_FLAGS) $(SIF_DIR)/$(BEDTOOLS_SIF) $(GHCR_REGISTRY)/bedtools:2.31.1
+
+pull-bowtie2:
+	@mkdir -p $(SIF_DIR)
+	$(CONTAINER_ENGINE) pull $(PULL_FLAGS) $(SIF_DIR)/$(BOWTIE2_SIF) $(GHCR_REGISTRY)/bowtie2:2.5.4
+
+pull-deeptools:
+	@mkdir -p $(SIF_DIR)
+	$(CONTAINER_ENGINE) pull $(PULL_FLAGS) $(SIF_DIR)/$(DEEPTOOLS_SIF) $(GHCR_REGISTRY)/deeptools:3.5.6
+
+pull-fithichip:
+	@mkdir -p $(SIF_DIR)
+	$(CONTAINER_ENGINE) pull $(PULL_FLAGS) $(SIF_DIR)/$(FITHICHIP_SIF) $(GHCR_REGISTRY)/fithichip:11.0
+
+pull-meme:
+	@mkdir -p $(SIF_DIR)
+	$(CONTAINER_ENGINE) pull $(PULL_FLAGS) $(SIF_DIR)/$(MEME_SIF) $(GHCR_REGISTRY)/meme:5.5.8
+
+pull-meme_mpi:
+	@mkdir -p $(SIF_DIR)
+	$(CONTAINER_ENGINE) pull $(PULL_FLAGS) $(SIF_DIR)/$(MEME_MPI_SIF) $(GHCR_REGISTRY)/meme_mpi:5.5.8
+
+pull-qc_trim_toolkit:
+	@mkdir -p $(SIF_DIR)
+	$(CONTAINER_ENGINE) pull $(PULL_FLAGS) $(SIF_DIR)/$(QC_TRIM_TOOLKIT_SIF) $(GHCR_REGISTRY)/qc_trim_toolkit:1.0
+
+pull-rnaseq_toolkit:
+	@mkdir -p $(SIF_DIR)
+	$(CONTAINER_ENGINE) pull $(PULL_FLAGS) $(SIF_DIR)/$(RNASEQ_TOOLKIT_SIF) $(GHCR_REGISTRY)/rnaseq_toolkit:1.0
+
+pull-scriptmanager_samtools:
+	@mkdir -p $(SIF_DIR)
+	$(CONTAINER_ENGINE) pull $(PULL_FLAGS) $(SIF_DIR)/$(SCRIPTMANAGER_SAMTOOLS_SIF) $(GHCR_REGISTRY)/scriptmanager_samtools:1.3
+
+pull-all:
+	CONTAINER_ENGINE=$(CONTAINER_ENGINE) GHCR_REGISTRY=$(GHCR_REGISTRY) PULL_FLAGS="$(PULL_FLAGS)" bash examples/ub_ccr/pull_all_containers.sh $(SIF_DIR)
 
 aligner_toolkit:
 	$(CONTAINER_ENGINE) build $(BUILD_FLAGS) $(SIF_DIR)/$(ALIGNER_TOOLKIT_SIF) aligner_toolkit/aligner_toolkit_1.1.def

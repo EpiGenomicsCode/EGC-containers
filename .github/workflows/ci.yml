@@ -16,6 +16,7 @@ on:
       - "scriptmanager_samtools/**"
       - "tests/**"
       - "scripts/**"
+      - "examples/**"
       - ".github/workflows/ci.yml"
   pull_request:
     paths:
@@ -30,6 +31,7 @@ on:
       - "scriptmanager_samtools/**"
       - "tests/**"
       - "scripts/**"
+      - "examples/**"
       - ".github/workflows/ci.yml"
   workflow_dispatch:
     inputs:
@@ -245,11 +247,16 @@ jobs:
         run: |
           SIF="${{ matrix.sif }}"
           REPO_LC="$(printf '%s' "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          SHORT_SHA="$(git rev-parse --short=7 HEAD)"
           ORAS_URI="oras://ghcr.io/${REPO_LC}/${{ matrix.oras_repo }}:${{ matrix.oras_tag }}"
+          IMMUTABLE_URI="oras://ghcr.io/${REPO_LC}/${{ matrix.oras_repo }}:${{ matrix.oras_tag }}-${SHORT_SHA}"
           SHA256="$(sha256sum "${SIF}" | awk '{print $1}')"
 
           echo "Pushing ${SIF} to ${ORAS_URI}"
           apptainer push "${SIF}" "${ORAS_URI}"
+
+          echo "Pushing immutable commit-pinned tag ${IMMUTABLE_URI}"
+          apptainer push "${SIF}" "${IMMUTABLE_URI}"
 
           echo "Verifying round-trip pull from ${ORAS_URI}"
           VERIFY_DIR="$(mktemp -d)"
@@ -265,10 +272,15 @@ jobs:
           {
             echo ""
             echo "### GHCR Registry Artifact Published"
-            echo "- **ORAS URI:** \`${ORAS_URI}\`"
+            echo "- **Version tag URI:** \`${ORAS_URI}\`"
+            echo "- **Immutable commit tag URI:** \`${IMMUTABLE_URI}\`"
             echo "- **SHA256:** \`${SHA256}\`"
-            echo "- **Download command:**"
+            echo "- **Download commands:**"
             echo '```bash'
+            echo "# Latest build for this tool version"
             echo "apptainer pull ${SIF} ${ORAS_URI}"
+            echo ""
+            echo "# Immutable commit-pinned build (recommended for manuscript provenance)"
+            echo "apptainer pull ${SIF} ${IMMUTABLE_URI}"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

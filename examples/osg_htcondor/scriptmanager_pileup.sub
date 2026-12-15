@@ -1,0 +1,28 @@
+# HTCondor / OSG OSPool submit template for ScriptManager + Samtools (scriptmanager_samtools_1.3.sif)
+# Pre-stage the container on OSDF or pull via ORAS:
+#   apptainer pull scriptmanager_samtools_1.3.sif oras://ghcr.io/epigenomicscode/egc-containers/scriptmanager_samtools:1.3
+
+universe                = container
+container_image         = osdf:///ospool/ap21/data/your_username/containers/scriptmanager_samtools_1.3.sif
+
+executable              = run_scriptmanager.sh
+arguments               = $(SAMPLE) $(BAM_FILE) $(BED_FILE) 1000
+
+transfer_input_files    = $(BAM_FILE), $(BED_FILE)
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+
+log                     = logs/$(SAMPLE)_$(Cluster)_$(Process).log
+output                  = logs/$(SAMPLE)_$(Cluster)_$(Process).out
+error                   = logs/$(SAMPLE)_$(Cluster)_$(Process).err
+
+request_cpus            = 2
+request_memory          = 8GB
+request_disk            = 10GB
+
+environment             = "JAVA_OPTS=-Xmx6g OMP_NUM_THREADS=2"
+
+# Fan out across many samples from a whitespace/comma-separated samples.txt table:
+#   sample1  sample1.bam  motif_centers.bed
+#   sample2  sample2.bam  motif_centers.bed
+queue SAMPLE, BAM_FILE, BED_FILE from samples.txt

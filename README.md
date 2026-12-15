@@ -23,13 +23,31 @@
 </p>
 
 <p align="center">
+  <a href="#which-container-do-i-need">Assay Guide</a> &middot;
   <a href="#container-catalog">Container Catalog</a> &middot;
   <a href="#quick-start">Quick Start</a> &middot;
-  <a href="#hpc-execution-ub-ccr--slurm">HPC / UB CCR Guide</a> &middot;
+  <a href="#hpc-execution-ub-ccr-osg--slurm">HPC / UB CCR</a> &middot;
+  <a href="#workflow-managers-nextflow--snakemake">Workflows</a> &middot;
   <a href="#validation--ci">Validation &amp; CI</a> &middot;
   <a href="CONTRIBUTING.md">Contributing</a> &middot;
   <a href="#citation--license">Citation</a>
 </p>
+
+---
+
+## Which Container Do I Need?
+
+Starting with raw FASTQ files? Use [`qc_trim_toolkit`](qc_trim_toolkit/) for quality checks and adapter trimming as needed. If you already have aligned reads or selected regions, skip to the step you need.
+
+| Assay or goal | Container workflow | What you get |
+| --- | --- | --- |
+| **ChIP-exo / PRO-cap** | [`aligner_toolkit`](aligner_toolkit/) → [`deeptools`](deeptools/#usage-examples) | Separate 5′ signal tracks for each strand |
+| **ChIP-seq / ATAC-seq / MNase-seq** | [`aligner_toolkit`](aligner_toolkit/) → [`deeptools`](deeptools/#usage-examples) | Coverage tracks, heatmaps and profiles |
+| **RNA-seq** | [`rnaseq_toolkit`](rnaseq_toolkit/) → [`deeptools`](deeptools/) only for coverage tracks from genomic BAMs | Gene counts or transcript abundance |
+| **HiChIP** | [`fithichip`](fithichip/) (HiC-Pro → FitHiChIP) | Valid read pairs and chromatin loop calls |
+| **Motif discovery** | [`bedtools`](bedtools/) (extract FASTA) → [`meme`](meme/) or [`meme_mpi`](meme/) for parallel runs | Motifs in peak or promoter sequences |
+
+**Working with genomic intervals?** Use [`scriptmanager_samtools`](scriptmanager_samtools/) to expand windows around sites or compute ChIP-exo tag pileups, or [`bedtools`](bedtools/) to intersect regions with annotations.
 
 ---
 
@@ -73,20 +91,44 @@ All GHCR images are hosted under `oras://ghcr.io/epigenomicscode/egc-containers/
 
 ## Quick Start
 
-> **Runtime:** Requires **Apptainer ≥ 1.1** (recommended) or **Singularity CE ≥ 3.6**. CLI subcommands (`pull`, `build`, `test`, `exec`, `run`, `inspect`) are interchangeable between `apptainer` and `singularity`.
+> **Runtime:** Requires **Apptainer ≥ 1.1** (recommended) or **Singularity CE ≥ 3.6** on **Linux `x86_64` (`linux/amd64`)**. CLI subcommands (`pull`, `build`, `test`, `exec`, `run`, `inspect`) are interchangeable between `apptainer` and `singularity`.
 
 ### 1. Pull Pre-Built Containers from GHCR
-CI-verified `.sif` images are published to **GitHub Container Registry (`ghcr.io`)** via Apptainer's native `oras://` protocol:
+CI-verified `.sif` images for all 10 containers are published to **GitHub Container Registry (`ghcr.io`)** via Apptainer's native `oras://` protocol (no `root` or local build required):
 
 ```bash
-# Pull a single container
-apptainer pull bedtools_2.31.1.sif oras://ghcr.io/epigenomicscode/egc-containers/bedtools:2.31.1
-apptainer pull qc_trim_toolkit_1.0.sif oras://ghcr.io/epigenomicscode/egc-containers/qc_trim_toolkit:1.0
-apptainer test bedtools_2.31.1.sif
+# Alignment, QC & RNA-seq toolkits
+apptainer pull qc_trim_toolkit_1.0.sif        oras://ghcr.io/epigenomicscode/egc-containers/qc_trim_toolkit:1.0
+apptainer pull aligner_toolkit_1.1.sif        oras://ghcr.io/epigenomicscode/egc-containers/aligner_toolkit:1.1
+apptainer pull rnaseq_toolkit_1.0.sif         oras://ghcr.io/epigenomicscode/egc-containers/rnaseq_toolkit:1.0
 
-# Or pull all 10 containers into a shared directory
-bash examples/ub_ccr/pull_all_containers.sh /path/to/containers
+# Standalone & epigenomics signal/coordinate containers
+apptainer pull bedtools_2.31.1.sif            oras://ghcr.io/epigenomicscode/egc-containers/bedtools:2.31.1
+apptainer pull bowtie2_2.5.4.sif              oras://ghcr.io/epigenomicscode/egc-containers/bowtie2:2.5.4
+apptainer pull deeptools_3.5.6.sif            oras://ghcr.io/epigenomicscode/egc-containers/deeptools:3.5.6
+apptainer pull scriptmanager_samtools_1.3.sif oras://ghcr.io/epigenomicscode/egc-containers/scriptmanager_samtools:1.3
+
+# Motif discovery & 3D chromatin (HiChIP)
+apptainer pull meme_5.5.8.sif                 oras://ghcr.io/epigenomicscode/egc-containers/meme:5.5.8
+apptainer pull meme_5.5.8_mpi.sif             oras://ghcr.io/epigenomicscode/egc-containers/meme_mpi:5.5.8
+apptainer pull fithichip_11.0.sif             oras://ghcr.io/epigenomicscode/egc-containers/fithichip:11.0
 ```
+
+**Bulk pulls & Makefile shortcuts** (no `root` required):
+```bash
+# Pull all 10 containers directly on any HPC cluster WITHOUT cloning this repo
+curl -fsSL https://raw.githubusercontent.com/EpiGenomicsCode/EGC-containers/main/examples/ub_ccr/pull_all_containers.sh \
+  | bash -s -- /path/to/containers
+
+# Or, from a cloned repo, pull one or all containers via Makefile
+make pull-qc_trim_toolkit SIF_DIR=/path/to/containers
+make pull-all SIF_DIR=/path/to/containers
+
+# Verify any downloaded image
+apptainer test /path/to/containers/bedtools_2.31.1.sif
+```
+
+> **Immutable commit-pinned tags for publications:** Every CI build publishes both the version tag (`<target>:<version>`) and an immutable commit-pinned tag (`<target>:<version>-<7-char-git-sha>`, e.g. `bedtools:2.31.1-1acd7e2`). Use the commit-pinned tag (listed alongside the `.sif` SHA256 digest in each CI run summary) when locking exact builds for manuscripts.
 
 ### 2. Build from Definition Files (`.def`)
 ```bash
@@ -122,14 +164,44 @@ apptainer exec aligner_toolkit_1.1.sif bash -c '
 
 ---
 
-## HPC Execution (UB CCR & Slurm)
+## HPC Execution (UB CCR, OSG & Slurm)
 
-Ready-to-submit Slurm templates and a bulk GHCR pull helper tailored to the **University at Buffalo Center for Computational Research (`ub-hpc`)** live in [`examples/ub_ccr/`](examples/ub_ccr/). Key cluster practices:
+Ready-to-submit cluster templates live under [`examples/`](examples/):
+- **University at Buffalo CCR (`ub-hpc`, Slurm):** [`examples/ub_ccr/`](examples/ub_ccr/) — 7 Slurm batch templates (`qc_trim_reads`, `align_and_dedup`, `deeptools_chipexo_bigwig`, `scriptmanager_chipexo_pileup`, `meme_mpi_parallel`, `rnaseq_star_quant`, `fithichip_loops`) plus [`pull_all_containers.sh`](examples/ub_ccr/pull_all_containers.sh).
+- **OSG / HTCondor (`OSPool`):** [`examples/osg_htcondor/`](examples/osg_htcondor/) — container-universe HTCondor submit template and worker script for high-throughput `scriptmanager_samtools_1.3.sif` fan-out.
 
+Key cluster practices:
 - **Pull to shared project storage:** Keep versioned `.sif` images under `/projects/academic/<your_group>/containers/` rather than your 25 GB `/user/<username>` home directory.
 - **Redirect cache & temp paths:** Set `APPTAINER_CACHEDIR="${SLURMTMPDIR}"` and `APPTAINER_TMPDIR="${SLURMTMPDIR}"` so pulls and heavy jobs (`STAR --outTmpDir`, `picard TMP_DIR`, `samtools sort -T`) use fast node-local `/scratch/$SLURM_JOB_ID` instead of home quotas, compute-node `/tmp`, or decommissioned `/vscratch`.
 - **Bind automounted paths explicitly:** Pass `-B "/projects/academic/${GROUP},${SLURMTMPDIR}"` (or export `APPTAINER_BINDPATH`).
 - **Host isolation built in:** Every recipe sets `PYTHONNOUSERSITE=1` and clears inherited `PYTHONPATH`, `LD_LIBRARY_PATH`, `PERL5LIB`/`PERL_LOCAL_LIB_ROOT` (plus host R profiles/libraries in `fithichip`). Pass `--cleanenv` (`-e`) when strict host environment scrubbing is needed.
+
+### HPC Troubleshooting & FAQ
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `Disk quota exceeded` during `apptainer pull` | Apptainer defaults its pull cache to `~/.apptainer/cache` in `$HOME` (25 GB quota on UB CCR) | Export `APPTAINER_CACHEDIR="${SLURMTMPDIR:-/tmp/$USER/apptainer_cache}"` and `APPTAINER_TMPDIR` before pulling (especially for `fithichip_11.0.sif`) |
+| `FATAL: Image file already exists` | `apptainer pull` refuses to overwrite an existing `.sif` by default | Pass `--force` (`apptainer pull --force ...`, `make pull-<target> PULL_FLAGS=--force`, or `pull_all_containers.sh --force`) |
+| `No such file or directory` on valid host files/symlinks | Target directory or physical symlink target is outside Apptainer's default bind mounts | Explicitly bind both your project directory and any symlinked reference root (`--bind /projects/academic/${GROUP},/shared/genomes,${SLURMTMPDIR}`) |
+| `UNAUTHORIZED: authentication required` on GHCR | Expired or differently scoped token cached locally in `~/.apptainer/remote.yaml` or `~/.docker/config.json` | Clear stale credentials with `apptainer registry logout oras://ghcr.io` — all published EGC containers allow anonymous pulls |
+
+---
+
+## Workflow Managers (Nextflow & Snakemake)
+
+Both **Nextflow** and **Snakemake** natively pull `oras://ghcr.io/epigenomicscode/egc-containers/<target>:<tag>` URIs — see [`examples/workflows/`](examples/workflows/) for complete drop-in templates:
+
+```bash
+# Nextflow: attach examples/workflows/nextflow.config and share one Apptainer cache dir
+export NXF_APPTAINER_CACHEDIR="/projects/academic/<your_group>/containers/nxf_cache"
+nextflow run main.nf -c examples/workflows/nextflow.config
+
+# Snakemake (>= 8): run examples/workflows/Snakefile with Apptainer deployment
+snakemake -s examples/workflows/Snakefile --cores 8 \
+  --software-deployment-method apptainer \
+  --apptainer-prefix "/projects/academic/<your_group>/containers/snakemake_cache" \
+  --apptainer-args "--bind /projects/academic/<your_group>"
+```
 
 ---
 
@@ -147,12 +219,15 @@ EGC-containers/
 ├── rnaseq_toolkit/           # RNA-seq alignment & quantification recipe & README
 ├── scriptmanager_samtools/   # 2-stage ScriptManager + samtools/htslib recipe & README
 ├── assets/                   # Repository visual assets
-├── examples/ub_ccr/          # UB CCR (ub-hpc) Slurm batch templates & bulk GHCR pull script
+├── examples/
+│   ├── ub_ccr/               # UB CCR (ub-hpc) Slurm batch templates & bulk GHCR pull script
+│   ├── osg_htcondor/         # OSG / HTCondor container-universe submit & worker templates
+│   └── workflows/            # Drop-in Nextflow (nextflow.config) & Snakemake (Snakefile) templates
 ├── manifests/                # Documentation & local export directory for container package manifests
 ├── scripts/                  # Validator (validate_defs.py), catalog (containers.json), manifest exporter
 ├── tests/                    # Synthetic toy genomics fixtures & 10 functional test scripts
 ├── .github/                  # CI matrix workflow (ci.yml), Issue forms, and PR template
-├── Makefile                  # Standardized lint, build, test, and manifest targets
+├── Makefile                  # Standardized pull, lint, build, test, and manifest targets
 ├── CONTRIBUTING.md           # Naming conventions, .def standards, and PR checklist
 ├── CITATION.cff              # Machine-readable citation metadata (BibTeX / APA)
 └── LICENSE                   # MIT License
@@ -166,8 +241,8 @@ EGC-containers/
   ```bash
   make lint
   ```
-  Validates lowercase version-embedded naming, required sections and OCI `%labels`, multi-stage POSIX `/bin/sh -n` and `/bin/bash -n` syntax across every `.def` scriptlet, embedded `/opt/egc-manifest.txt`, `scripts/containers.json` catalog consistency, and stale-reference checks across all READMEs and Slurm templates.
-- **Automated build, functional tests, manifests & GHCR publishing:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs a path-filtered parallel matrix on `ubuntu-latest` for all 10 containers, executes `%test` and synthetic toy-data functional tests ([`tests/`](tests/)) as an unprivileged user, exports per-container package manifests (90-day artifacts + job summaries — see [`manifests/README.md`](manifests/README.md)), pushes verified images to `oras://ghcr.io/epigenomicscode/egc-containers/<target>:<version>`, and round-trip verifies the published SHA256 digest.
+  Validates lowercase version-embedded naming, required sections and OCI `%labels`, multi-stage POSIX `/bin/sh -n` and `/bin/bash -n` syntax across every `.def` scriptlet, embedded `/opt/egc-manifest.txt`, `scripts/containers.json` catalog consistency, and stale-reference checks across all READMEs and example templates.
+- **Automated build, functional tests, manifests & GHCR publishing:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs a path-filtered parallel matrix on `ubuntu-latest` for all 10 containers, executes `%test` and synthetic toy-data functional tests ([`tests/`](tests/)) as an unprivileged user, exports per-container package manifests (90-day artifacts + job summaries — see [`manifests/README.md`](manifests/README.md)), pushes verified images to both `oras://ghcr.io/epigenomicscode/egc-containers/<target>:<version>` and the immutable `<version>-<git-sha>` tag, and round-trip verifies the published SHA256 digest.
 
 ---
 

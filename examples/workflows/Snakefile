@@ -1,0 +1,76 @@
+# Minimal Snakemake example using EGC-containers directly via GHCR ORAS URIs.
+# Run on HPC with Snakemake >= 8:
+#   snakemake --cores 8 --software-deployment-method apptainer \
+#     --apptainer-prefix /projects/academic/<your_group>/containers/snakemake_cache \
+#     --apptainer-args "--bind /projects/academic/<your_group>"
+# (On Snakemake 7, replace --software-deployment-method apptainer with --use-singularity.)
+
+SAMPLES = ["sample1"]
+REF_FA = "genomes/hg38.fa"
+
+
+rule all:
+    input:
+        expand("results/bigwig/{sample}.cpm.bw", sample=SAMPLES),
+
+
+rule fastp_trim:
+    input:
+        r1="data/{sample}_R1.fastq.gz",
+        r2="data/{sample}_R2.fastq.gz",
+    output:
+        r1="results/trimmed/{sample}_R1.trimmed.fastq.gz",
+        r2="results/trimmed/{sample}_R2.trimmed.fastq.gz",
+        json="results/trimmed/{sample}_fastp.json",
+        html="results/trimmed/{sample}_fastp.html",
+    threads: 4
+    container:
+        "oras://ghcr.io/epigenomicscode/egc-containers/qc_trim_toolkit:1.0"
+    shell:
+        """
+        fastp \
+            -i {input.r1} -I {input.r2} \
+            -o {output.r1} -O {output.r2} \
+            --detect_adapter_for_pe \
+            -w {threads} \
+            -j {output.json} -h {output.html}
+        """
+
+
+rule bwa_align_sort:
+    input:
+        r1=rules.fastp_trim.output.r1,
+        r2=rules.fastp_trim.output.r2,
+        ref=REF_FA,
+    output:
+        bam="results/aligned/{sample}.sorted.bam",
+        bai="results/aligned/{sample}.sorted.bam.bai",
+    threads: 8
+    container:
+        "oras://ghcr.io/epigenomicscode/egc-containers/aligner_toolkit:1.1"
+    shell:
+        """
+        bwa mem -t {threads} {input.ref} {input.r1} {input.r2} \
+            | samtools sort -@ 4 -o {output.bam} -
+        samtools index {output.bam}
+        """
+
+
+rule deeptools_bigwig:
+    input:
+        bam=rules.bwa_align_sort.output.bam,
+        bai=rules.bwa_align_sort.output.bai,
+    output:
+        bw="results/bigwig/{sample}.cpm.bw",
+    threads: 4
+    container:
+        "oras://ghcr.io/epigenomicscode/egc-containers/deeptools:3.5.6"
+    shell:
+        """
+        bamCoverage \
+            -b {input.bam} \
+            -o {output.bw} \
+            --binSize 10 \
+            --normalizeUsing CPM \
+            -p {threads}
+        """

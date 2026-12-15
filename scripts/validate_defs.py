@@ -212,9 +212,13 @@ def main() -> int:
     catalog_count = validate_catalog(def_files, errors)
 
     readme_files = sorted(glob.glob("**/README.md", recursive=True))
-    slurm_files = sorted(glob.glob("examples/**/*.slurm", recursive=True))
+    example_files = sorted(
+        f
+        for f in glob.glob("examples/**/*", recursive=True)
+        if os.path.isfile(f) and not f.endswith("README.md")
+    )
 
-    for fpath in readme_files + slurm_files:
+    for fpath in readme_files + example_files:
         with open(fpath, "r", encoding="utf-8") as fh:
             ftext = fh.read()
         for match in UNVERSIONED_RE.finditer(ftext):
@@ -232,7 +236,7 @@ def main() -> int:
     print(
         f"OK: {len(def_files)} .def files ({total_scriptlets} scriptlets passed /bin/sh -n and /bin/bash -n), "
         f"{catalog_count} catalog entries, {len(readme_files)} README.md files, "
-        f"and {len(slurm_files)} Slurm templates validated."
+        f"and {len(example_files)} example templates validated."
     )
     return 0
 
