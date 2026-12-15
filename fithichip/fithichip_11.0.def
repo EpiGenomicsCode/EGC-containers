@@ -32,7 +32,6 @@ Stage: builder
         -c bioconda \
         python=3.11 \
         "setuptools<80" \
-        "numpy<2" \
         bedtools=2.31.1 \
         bowtie2=2.5.4 \
         samtools=1.21 \
@@ -49,6 +48,7 @@ Stage: builder
         r-base=4.3 \
         r-optparse \
         r-ggplot2 \
+        r-rcolorbrewer \
         r-data.table \
         r-fdrtool \
         r-plyr \
@@ -78,6 +78,7 @@ Stage: builder
     sed -i "s|R_PATH =.*|R_PATH = ${CONDA_BIN}|"               config-install.txt
     make configure
     make CONFIG_SYS=config-install.txt install
+    chmod a+rx /usr/local/bin/HiC-Pro_3.1.0/bin/utils/*.py 2>/dev/null || true
     rm -rf /tmp/HiC-Pro
 
     # Clone FitHiChIP 11.0 and strip .git metadata
@@ -113,15 +114,19 @@ Stage: builder
     chmod -R a+rX /opt/conda /usr/local/bin/HiC-Pro_3.1.0 /opt/FitHiChIP
     chmod a+r /opt/egc-manifest.txt
 
+    # Bundle Stage 1 artifacts into a tar archive to preserve symlinks cleanly across stages
+    tar -cf /tmp/stage1_bundle.tar \
+        /opt/conda \
+        /usr/local/bin/HiC-Pro_3.1.0 \
+        /opt/FitHiChIP \
+        /opt/egc-manifest.txt
+
 Bootstrap: docker
 From: mambaorg/micromamba:2.3.0-debian12-slim
 Stage: runtime
 
 %files from builder
-    /opt/conda /opt/conda
-    /usr/local/bin/HiC-Pro_3.1.0 /usr/local/bin/HiC-Pro_3.1.0
-    /opt/FitHiChIP /opt/FitHiChIP
-    /opt/egc-manifest.txt /opt/egc-manifest.txt
+    /tmp/stage1_bundle.tar /tmp/stage1_bundle.tar
 
 %labels
     Author "Olivia Wen-Mei Lang"
@@ -151,7 +156,7 @@ Stage: runtime
 
 %environment
     export MAMBA_ROOT_PREFIX=/opt/conda
-    export PATH="/usr/local/bin:/opt/conda/bin:/usr/local/bin/HiC-Pro_3.1.0/bin:/usr/local/bin/HiC-Pro_3.1.0/scripts:/opt/FitHiChIP:$PATH"
+    export PATH="/usr/local/bin:/opt/conda/bin:/usr/local/bin/HiC-Pro_3.1.0/bin:/usr/local/bin/HiC-Pro_3.1.0/bin/utils:/usr/local/bin/HiC-Pro_3.1.0/scripts:/opt/FitHiChIP:$PATH"
     export R_LIBS_SITE="/opt/conda/lib/R/library"
     export R_PROFILE_USER="/dev/null"
     export R_ENVIRON_USER="/dev/null"
@@ -167,6 +172,10 @@ Stage: runtime
 %post
     set -e
     export DEBIAN_FRONTEND=noninteractive
+
+    rm -rf /opt/conda
+    tar -xf /tmp/stage1_bundle.tar -C /
+    rm -f /tmp/stage1_bundle.tar
 
     apt-get update -y && apt-get install -y --no-install-recommends \
         bc \
@@ -215,7 +224,7 @@ Stage: runtime
 %test
     set -e
     export MAMBA_ROOT_PREFIX=/opt/conda
-    export PATH="/usr/local/bin:/opt/conda/bin:/usr/local/bin/HiC-Pro_3.1.0/bin:/usr/local/bin/HiC-Pro_3.1.0/scripts:/opt/FitHiChIP:$PATH"
+    export PATH="/usr/local/bin:/opt/conda/bin:/usr/local/bin/HiC-Pro_3.1.0/bin:/usr/local/bin/HiC-Pro_3.1.0/bin/utils:/usr/local/bin/HiC-Pro_3.1.0/scripts:/opt/FitHiChIP:$PATH"
     export R_LIBS_SITE="/opt/conda/lib/R/library"
     export R_PROFILE_USER="/dev/null"
     export R_ENVIRON_USER="/dev/null"
@@ -228,6 +237,7 @@ Stage: runtime
     unset -f which 2>/dev/null || true
     command -v which
     command -v HiC-Pro
+    command -v digest_genome.py
 
     echo ""
     echo "=== Tool versions ==="

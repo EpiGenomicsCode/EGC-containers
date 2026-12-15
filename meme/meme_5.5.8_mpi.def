@@ -28,7 +28,7 @@ Stage: builder
     chmod +x /usr/local/bin/micromamba
 
     CONDA_DIR=/opt/conda
-    mkdir -p "$CONDA_DIR"
+    mkdir -p "${CONDA_DIR}/conda-meta"
     printf '%s\n' \
         'channels:' \
         '  - conda-forge' \
@@ -36,7 +36,7 @@ Stage: builder
         'channel_priority: strict' > "${CONDA_DIR}/.condarc"
 
     export MAMBA_ROOT_PREFIX="$CONDA_DIR"
-    micromamba create -y -p "$CONDA_DIR" \
+    micromamba install -y -n base \
         -c conda-forge \
         -c bioconda \
         perl \
@@ -61,7 +61,7 @@ Stage: builder
         echo "meme 5.5.8 sha256:1b4a1753795c09b1d46de6c4a3f04b33c1bcc3e41bbcf4e6e14220e8ad76743b"
         echo ""
         echo "# Conda/micromamba Perl & Python runtime"
-        micromamba list -p "$CONDA_DIR"
+        micromamba list -n base
     } > /opt/egc-manifest.txt
 
     micromamba clean --all --yes
@@ -115,14 +115,18 @@ Stage: builder
     chmod -R a+rX "${MEME_PREFIX}" "${CONDA_DIR}"
     chmod a+r /opt/egc-manifest.txt
 
+    # Bundle Stage 1 artifacts into a tar archive to preserve symlinks cleanly across stages
+    tar -cf /tmp/stage1_bundle.tar \
+        /opt/meme \
+        /opt/conda \
+        /opt/egc-manifest.txt
+
 Bootstrap: docker
 From: ubuntu:22.04
 Stage: runtime
 
 %files from builder
-    /opt/meme /opt/meme
-    /opt/conda /opt/conda
-    /opt/egc-manifest.txt /opt/egc-manifest.txt
+    /tmp/stage1_bundle.tar /tmp/stage1_bundle.tar
 
 %labels
     Author William KM Lai
@@ -147,7 +151,7 @@ Stage: runtime
 %environment
     export CONDA_DIR=/opt/conda
     export MEME_PREFIX=/opt/meme
-    export PATH=$MEME_PREFIX/bin:$CONDA_DIR/bin:$PATH
+    export PATH=$MEME_PREFIX/bin:$MEME_PREFIX/libexec/meme-5.5.8:$CONDA_DIR/bin:$PATH
     export PERL5LIB=$CONDA_DIR/lib/perl5/site_perl:$CONDA_DIR/lib/perl5
     export LANG=C.UTF-8
     export LC_ALL=C.UTF-8
@@ -165,6 +169,9 @@ Stage: runtime
 %post
     set -e
     export DEBIAN_FRONTEND=noninteractive
+
+    tar -xf /tmp/stage1_bundle.tar -C /
+    rm -f /tmp/stage1_bundle.tar
 
     apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates \
@@ -192,7 +199,7 @@ Stage: runtime
 %runscript
     export CONDA_DIR=/opt/conda
     export MEME_PREFIX=/opt/meme
-    export PATH=$MEME_PREFIX/bin:$CONDA_DIR/bin:$PATH
+    export PATH=$MEME_PREFIX/bin:$MEME_PREFIX/libexec/meme-5.5.8:$CONDA_DIR/bin:$PATH
     export PERL5LIB=$CONDA_DIR/lib/perl5/site_perl:$CONDA_DIR/lib/perl5
     export LANG=C.UTF-8
     export LC_ALL=C.UTF-8
@@ -212,7 +219,7 @@ Stage: runtime
 
 %test
     set -e
-    export PATH=/opt/meme/bin:/opt/conda/bin:$PATH
+    export PATH=/opt/meme/bin:/opt/meme/libexec/meme-5.5.8:/opt/conda/bin:$PATH
     export PERL5LIB=/opt/conda/lib/perl5/site_perl:/opt/conda/lib/perl5
     export LANG=C.UTF-8
     export LC_ALL=C.UTF-8
@@ -229,6 +236,7 @@ Stage: runtime
     meme -version
     fimo --version
     tomtom -version
+    command -v ceqlogo
     test -s /opt/egc-manifest.txt
 
     echo "=== MPI & shared library linkage check ==="
