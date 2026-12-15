@@ -79,6 +79,7 @@ Stage: builder
     make configure
     make CONFIG_SYS=config-install.txt install
     chmod a+rx /usr/local/bin/HiC-Pro_3.1.0/bin/utils/*.py 2>/dev/null || true
+    cd /opt
     rm -rf /tmp/HiC-Pro
 
     # Clone FitHiChIP 11.0 and strip .git metadata
@@ -114,8 +115,8 @@ Stage: builder
     chmod -R a+rX /opt/conda /usr/local/bin/HiC-Pro_3.1.0 /opt/FitHiChIP
     chmod a+r /opt/egc-manifest.txt
 
-    # Bundle Stage 1 artifacts into a tar archive to preserve symlinks cleanly across stages
-    tar -cf /tmp/stage1_bundle.tar \
+    # Bundle Stage 1 artifacts inside /opt (Apptainer bind-mounts host /tmp during %post)
+    tar -cf /opt/stage1_bundle.tar \
         /opt/conda \
         /usr/local/bin/HiC-Pro_3.1.0 \
         /opt/FitHiChIP \
@@ -126,7 +127,7 @@ From: mambaorg/micromamba:2.3.0-debian12-slim
 Stage: runtime
 
 %files from builder
-    /tmp/stage1_bundle.tar /tmp/stage1_bundle.tar
+    /opt/stage1_bundle.tar /opt/stage1_bundle.tar
 
 %labels
     Author "Olivia Wen-Mei Lang"
@@ -174,8 +175,8 @@ Stage: runtime
     export DEBIAN_FRONTEND=noninteractive
 
     rm -rf /opt/conda
-    tar -xf /tmp/stage1_bundle.tar -C /
-    rm -f /tmp/stage1_bundle.tar
+    tar --no-same-owner -xf /opt/stage1_bundle.tar -C /
+    rm -f /opt/stage1_bundle.tar
 
     apt-get update -y && apt-get install -y --no-install-recommends \
         bc \

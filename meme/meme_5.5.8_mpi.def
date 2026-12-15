@@ -115,8 +115,8 @@ Stage: builder
     chmod -R a+rX "${MEME_PREFIX}" "${CONDA_DIR}"
     chmod a+r /opt/egc-manifest.txt
 
-    # Bundle Stage 1 artifacts into a tar archive to preserve symlinks cleanly across stages
-    tar -cf /tmp/stage1_bundle.tar \
+    # Bundle Stage 1 artifacts inside /opt (Apptainer bind-mounts host /tmp during %post)
+    tar -cf /opt/stage1_bundle.tar \
         /opt/meme \
         /opt/conda \
         /opt/egc-manifest.txt
@@ -126,7 +126,7 @@ From: ubuntu:22.04
 Stage: runtime
 
 %files from builder
-    /tmp/stage1_bundle.tar /tmp/stage1_bundle.tar
+    /opt/stage1_bundle.tar /opt/stage1_bundle.tar
 
 %labels
     Author William KM Lai
@@ -170,8 +170,8 @@ Stage: runtime
     set -e
     export DEBIAN_FRONTEND=noninteractive
 
-    tar -xf /tmp/stage1_bundle.tar -C /
-    rm -f /tmp/stage1_bundle.tar
+    tar --no-same-owner -xf /opt/stage1_bundle.tar -C /
+    rm -f /opt/stage1_bundle.tar
 
     apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates \
