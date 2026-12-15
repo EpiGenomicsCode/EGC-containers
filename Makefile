@@ -9,36 +9,42 @@ ALIGNER_TOOLKIT_SIF        := aligner_toolkit_1.1.sif
 BEDTOOLS_SIF               := bedtools_2.31.1.sif
 BOWTIE2_SIF                := bowtie2_2.5.4.sif
 DEEPTOOLS_SIF              := deeptools_3.5.6.sif
+DIFF_OMICS_R_SIF           := diff_omics_r_1.0.sif
 FITHICHIP_SIF              := fithichip_11.0.sif
 MEME_SIF                   := meme_5.5.8.sif
 MEME_MPI_SIF               := meme_5.5.8_mpi.sif
 QC_TRIM_TOOLKIT_SIF        := qc_trim_toolkit_1.0.sif
 RNASEQ_TOOLKIT_SIF         := rnaseq_toolkit_1.0.sif
 SCRIPTMANAGER_SAMTOOLS_SIF := scriptmanager_samtools_1.3.sif
+UCSC_KENT_TOOLKIT_SIF      := ucsc_kent_toolkit_1.0.sif
 
 CONTAINERS := \
 	aligner_toolkit \
 	bedtools \
 	bowtie2 \
 	deeptools \
+	diff_omics_r \
 	fithichip \
 	meme \
 	meme_mpi \
 	qc_trim_toolkit \
 	rnaseq_toolkit \
-	scriptmanager_samtools
+	scriptmanager_samtools \
+	ucsc_kent_toolkit
 
 ALL_SIFS := \
 	$(ALIGNER_TOOLKIT_SIF) \
 	$(BEDTOOLS_SIF) \
 	$(BOWTIE2_SIF) \
 	$(DEEPTOOLS_SIF) \
+	$(DIFF_OMICS_R_SIF) \
 	$(FITHICHIP_SIF) \
 	$(MEME_SIF) \
 	$(MEME_MPI_SIF) \
 	$(QC_TRIM_TOOLKIT_SIF) \
 	$(RNASEQ_TOOLKIT_SIF) \
-	$(SCRIPTMANAGER_SAMTOOLS_SIF)
+	$(SCRIPTMANAGER_SAMTOOLS_SIF) \
+	$(UCSC_KENT_TOOLKIT_SIF)
 
 PULL_TARGETS := $(addprefix pull-,$(CONTAINERS))
 TEST_TARGETS := $(addprefix test-,$(CONTAINERS))
@@ -50,11 +56,11 @@ help:
 	@echo ""
 	@echo "Usage:"
 	@echo "  make lint                              Validate .def syntax, naming, catalog, and READMEs"
-	@echo "  make list                              List all 10 versioned .sif outputs"
+	@echo "  make list                              List all 12 versioned .sif outputs"
 	@echo "  make pull-<container>                  Pull pre-built .sif from GHCR into SIF_DIR (no root needed)"
-	@echo "  make pull-all                          Pull all 10 pre-built .sif images from GHCR into SIF_DIR"
+	@echo "  make pull-all                          Pull all 12 pre-built .sif images from GHCR into SIF_DIR"
 	@echo "  make <container>                       Build versioned <SIF_DIR>/<container>_<version>.sif from .def"
-	@echo "  make build-all                         Build all 10 versioned container .sif images"
+	@echo "  make build-all                         Build all 12 versioned container .sif images"
 	@echo "  make test-<container>                  Run %test + toy-data functional test on one container"
 	@echo "  make test-functional-all               Run toy-data functional tests on every built .sif in SIF_DIR"
 	@echo "  make test-all                          Run %test on every built .sif in SIF_DIR"
@@ -91,6 +97,10 @@ pull-deeptools:
 	@mkdir -p $(SIF_DIR)
 	$(CONTAINER_ENGINE) pull $(PULL_FLAGS) $(SIF_DIR)/$(DEEPTOOLS_SIF) $(GHCR_REGISTRY)/deeptools:3.5.6
 
+pull-diff_omics_r:
+	@mkdir -p $(SIF_DIR)
+	$(CONTAINER_ENGINE) pull $(PULL_FLAGS) $(SIF_DIR)/$(DIFF_OMICS_R_SIF) $(GHCR_REGISTRY)/diff_omics_r:1.0
+
 pull-fithichip:
 	@mkdir -p $(SIF_DIR)
 	$(CONTAINER_ENGINE) pull $(PULL_FLAGS) $(SIF_DIR)/$(FITHICHIP_SIF) $(GHCR_REGISTRY)/fithichip:11.0
@@ -115,6 +125,10 @@ pull-scriptmanager_samtools:
 	@mkdir -p $(SIF_DIR)
 	$(CONTAINER_ENGINE) pull $(PULL_FLAGS) $(SIF_DIR)/$(SCRIPTMANAGER_SAMTOOLS_SIF) $(GHCR_REGISTRY)/scriptmanager_samtools:1.3
 
+pull-ucsc_kent_toolkit:
+	@mkdir -p $(SIF_DIR)
+	$(CONTAINER_ENGINE) pull $(PULL_FLAGS) $(SIF_DIR)/$(UCSC_KENT_TOOLKIT_SIF) $(GHCR_REGISTRY)/ucsc_kent_toolkit:1.0
+
 pull-all:
 	CONTAINER_ENGINE=$(CONTAINER_ENGINE) GHCR_REGISTRY=$(GHCR_REGISTRY) PULL_FLAGS="$(PULL_FLAGS)" bash examples/ub_ccr/pull_all_containers.sh $(SIF_DIR)
 
@@ -129,6 +143,9 @@ bowtie2:
 
 deeptools:
 	$(CONTAINER_ENGINE) build $(BUILD_FLAGS) $(SIF_DIR)/$(DEEPTOOLS_SIF) deeptools/deeptools_3.5.6.def
+
+diff_omics_r:
+	$(CONTAINER_ENGINE) build $(BUILD_FLAGS) $(SIF_DIR)/$(DIFF_OMICS_R_SIF) diff_omics_r/diff_omics_r_1.0.def
 
 fithichip:
 	$(CONTAINER_ENGINE) build $(BUILD_FLAGS) $(SIF_DIR)/$(FITHICHIP_SIF) fithichip/fithichip_11.0.def
@@ -148,6 +165,9 @@ rnaseq_toolkit:
 scriptmanager_samtools:
 	$(CONTAINER_ENGINE) build $(BUILD_FLAGS) $(SIF_DIR)/$(SCRIPTMANAGER_SAMTOOLS_SIF) scriptmanager_samtools/scriptmanager_samtools_1.3.def
 
+ucsc_kent_toolkit:
+	$(CONTAINER_ENGINE) build $(BUILD_FLAGS) $(SIF_DIR)/$(UCSC_KENT_TOOLKIT_SIF) ucsc_kent_toolkit/ucsc_kent_toolkit_1.0.def
+
 build-all: $(CONTAINERS)
 
 test-aligner_toolkit:
@@ -161,6 +181,9 @@ test-bowtie2:
 
 test-deeptools:
 	CONTAINER_ENGINE=$(CONTAINER_ENGINE) bash tests/test_deeptools.sh $(SIF_DIR)/$(DEEPTOOLS_SIF)
+
+test-diff_omics_r:
+	CONTAINER_ENGINE=$(CONTAINER_ENGINE) bash tests/test_diff_omics_r.sh $(SIF_DIR)/$(DIFF_OMICS_R_SIF)
 
 test-fithichip:
 	CONTAINER_ENGINE=$(CONTAINER_ENGINE) bash tests/test_fithichip.sh $(SIF_DIR)/$(FITHICHIP_SIF)
@@ -180,6 +203,9 @@ test-rnaseq_toolkit:
 test-scriptmanager_samtools:
 	CONTAINER_ENGINE=$(CONTAINER_ENGINE) bash tests/test_scriptmanager_samtools.sh $(SIF_DIR)/$(SCRIPTMANAGER_SAMTOOLS_SIF)
 
+test-ucsc_kent_toolkit:
+	CONTAINER_ENGINE=$(CONTAINER_ENGINE) bash tests/test_ucsc_kent_toolkit.sh $(SIF_DIR)/$(UCSC_KENT_TOOLKIT_SIF)
+
 test-functional-all:
 	@set -e; \
 	for target in $(CONTAINERS); do \
@@ -188,12 +214,14 @@ test-functional-all:
 			bedtools)               sif="$(BEDTOOLS_SIF)" ;; \
 			bowtie2)                sif="$(BOWTIE2_SIF)" ;; \
 			deeptools)              sif="$(DEEPTOOLS_SIF)" ;; \
+			diff_omics_r)           sif="$(DIFF_OMICS_R_SIF)" ;; \
 			fithichip)              sif="$(FITHICHIP_SIF)" ;; \
 			meme)                   sif="$(MEME_SIF)" ;; \
 			meme_mpi)               sif="$(MEME_MPI_SIF)" ;; \
 			qc_trim_toolkit)        sif="$(QC_TRIM_TOOLKIT_SIF)" ;; \
 			rnaseq_toolkit)         sif="$(RNASEQ_TOOLKIT_SIF)" ;; \
 			scriptmanager_samtools) sif="$(SCRIPTMANAGER_SAMTOOLS_SIF)" ;; \
+			ucsc_kent_toolkit)      sif="$(UCSC_KENT_TOOLKIT_SIF)" ;; \
 		esac; \
 		if [ -f "$(SIF_DIR)/$$sif" ]; then \
 			echo "=== Functional testing $(SIF_DIR)/$$sif ==="; \

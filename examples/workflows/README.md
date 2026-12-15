@@ -6,7 +6,7 @@ Both **Nextflow** and **Snakemake** natively pull Apptainer/Singularity `.sif` i
 
 ## Nextflow
 
-Include [`nextflow.config`](nextflow.config) in your run and tag each Nextflow process with the matching `label` (`qc_trim`, `align`, `rnaseq`, `bedtools`, `bowtie2`, `deeptools`, `scriptmanager`, `meme`, `meme_mpi`, `fithichip`):
+Include [`nextflow.config`](nextflow.config) in your run and tag each Nextflow process with the matching `label` (`qc_trim`, `align`, `rnaseq`, `bedtools`, `bowtie2`, `deeptools`, `diff_omics_r`, `scriptmanager`, `ucsc_kent`, `meme`, `meme_mpi`, `fithichip`):
 
 ```bash
 # Share one cached .sif directory across all lab runs (avoids filling $HOME quota)

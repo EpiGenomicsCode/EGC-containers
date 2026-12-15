@@ -1,0 +1,140 @@
+Bootstrap: docker
+From: mambaorg/micromamba:2.3.0-debian12-slim
+
+%labels
+    Author William KM Lai
+    Version 1.0
+    Software ucsc-kent=502, pigz=2.8, curl
+    Description "UCSC Kent utilities toolkit (v502: bigWig, bigBed, bedGraph, 2bit, liftOver, fetchChromSizes) plus pigz and curl"
+    org.opencontainers.image.vendor "EpiGenomicsCode"
+    org.opencontainers.image.licenses "MIT"
+    org.opencontainers.image.source "https://github.com/EpiGenomicsCode/EGC-containers"
+
+%help
+    Apptainer/Singularity container bundling UCSC Kent genome utilities (v502)
+    together with pigz and curl via micromamba (conda-forge + bioconda).
+
+    Includes:
+      - BigWig / Wig / BedGraph: bedGraphToBigWig, bigWigToBedGraph, wigToBigWig,
+        bigWigToWig, bigWigAverageOverBed, bigWigMerge, bigWigSummary, bigWigInfo
+      - BigBed: bedToBigBed, bigBedToBed, bigBedInfo
+      - Coordinates: liftOver, bedSort, bedClip
+      - Sequence / Genome: faToTwoBit, twoBitToFa, twoBitInfo, fetchChromSizes
+      - Compression & transfer: pigz 2.8, curl
+
+    Usage:
+      apptainer exec ucsc_kent_toolkit_1.0.sif bedGraphToBigWig in.bedGraph chrom.sizes out.bw
+      apptainer exec ucsc_kent_toolkit_1.0.sif liftOver in.bed hg19ToHg38.over.chain.gz out.bed unmapped.bed
+      apptainer exec ucsc_kent_toolkit_1.0.sif bedToBigBed in.bed chrom.sizes out.bb
+
+%environment
+    export MAMBA_ROOT_PREFIX=/opt/conda
+    export PATH=/opt/conda/bin:$PATH
+    export LC_ALL=C.UTF-8
+    export LANG=C.UTF-8
+    export PYTHONNOUSERSITE=1
+    unset PYTHONPATH
+    unset LD_LIBRARY_PATH
+    unset PERL5LIB
+    unset PERL_LOCAL_LIB_ROOT
+
+%post
+    set -e
+    export MAMBA_ROOT_PREFIX=/opt/conda
+    export PATH=/opt/conda/bin:$PATH
+
+    printf '%s\n' \
+        'channels:' \
+        '  - conda-forge' \
+        '  - bioconda' \
+        'channel_priority: strict' > /opt/conda/.condarc
+
+    micromamba install -y -n base \
+        -c conda-forge \
+        -c bioconda \
+        ucsc-bedgraphtobigwig=502 \
+        ucsc-bigwigtobedgraph=502 \
+        ucsc-wigtobigwig=502 \
+        ucsc-bigwigtowig=502 \
+        ucsc-bigwigaverageoverbed=502 \
+        ucsc-bigwigmerge=502 \
+        ucsc-bigwigsummary=502 \
+        ucsc-bigwiginfo=502 \
+        ucsc-bedtobigbed=502 \
+        ucsc-bigbedtobed=502 \
+        ucsc-bigbedinfo=502 \
+        ucsc-liftover=502 \
+        ucsc-bedsort=502 \
+        ucsc-bedclip=502 \
+        ucsc-fatotwobit=502 \
+        ucsc-twobittofa=502 \
+        ucsc-twobitinfo=502 \
+        ucsc-fetchchromsizes=502 \
+        curl \
+        pigz=2.8
+
+    micromamba list -n base > /opt/egc-manifest.txt
+    chmod a+r /opt/egc-manifest.txt
+
+    micromamba clean --all --yes
+    rm -rf /opt/conda/pkgs
+    chmod -R a+rX /opt/conda
+
+%runscript
+    if [ $# -eq 0 ]; then
+        echo "UCSC Kent utilities toolkit container (ucsc_kent_toolkit_1.0.sif)"
+        echo "Includes (UCSC Kent v502 + pigz 2.8 + curl):"
+        echo "  - BigWig/Wig/BedGraph: bedGraphToBigWig, bigWigToBedGraph, wigToBigWig, bigWigToWig,"
+        echo "                         bigWigAverageOverBed, bigWigMerge, bigWigSummary, bigWigInfo"
+        echo "  - BigBed:              bedToBigBed, bigBedToBed, bigBedInfo"
+        echo "  - Coordinates:         liftOver, bedSort, bedClip"
+        echo "  - Sequence/Genome:     faToTwoBit, twoBitToFa, twoBitInfo, fetchChromSizes"
+        echo ""
+        echo "Examples:"
+        echo "  apptainer exec ucsc_kent_toolkit_1.0.sif bedGraphToBigWig in.bedGraph chrom.sizes out.bw"
+        echo "  apptainer exec ucsc_kent_toolkit_1.0.sif liftOver in.bed chain.gz out.bed unmapped.bed"
+        exit 0
+    fi
+    exec "$@"
+
+%test
+    set -e
+    export MAMBA_ROOT_PREFIX=/opt/conda
+    export PATH=/opt/conda/bin:$PATH
+    export LC_ALL=C.UTF-8
+    export PYTHONNOUSERSITE=1
+    unset PYTHONPATH LD_LIBRARY_PATH PERL5LIB PERL_LOCAL_LIB_ROOT
+
+    # UCSC Kent binaries print usage and exit 255 when called with 0 args
+    for tool in \
+        bedGraphToBigWig \
+        bigWigToBedGraph \
+        wigToBigWig \
+        bigWigToWig \
+        bigWigAverageOverBed \
+        bigWigMerge \
+        bigWigSummary \
+        bigWigInfo \
+        bedToBigBed \
+        bigBedToBed \
+        bigBedInfo \
+        liftOver \
+        bedSort \
+        bedClip \
+        faToTwoBit \
+        twoBitToFa \
+        twoBitInfo; do
+        tool_bin="$(command -v "$tool")"
+        out="$("$tool_bin" 2>&1 || true)"
+        printf '%s\n' "$out" | grep -qi "$tool"
+        if ldd "$tool_bin" 2>/dev/null | grep -q "not found"; then
+            echo "ERROR: Missing shared libraries for $tool" >&2
+            ldd "$tool_bin" >&2
+            exit 1
+        fi
+    done
+
+    command -v fetchChromSizes
+    pigz --version
+    curl --version
+    test -s /opt/egc-manifest.txt

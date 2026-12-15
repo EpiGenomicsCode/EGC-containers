@@ -9,11 +9,13 @@ on:
       - "bedtools/**"
       - "bowtie2/**"
       - "deeptools/**"
+      - "diff_omics_r/**"
       - "fithichip/**"
       - "meme/**"
       - "qc_trim_toolkit/**"
       - "rnaseq_toolkit/**"
       - "scriptmanager_samtools/**"
+      - "ucsc_kent_toolkit/**"
       - "tests/**"
       - "scripts/**"
       - "examples/**"
@@ -24,11 +26,13 @@ on:
       - "bedtools/**"
       - "bowtie2/**"
       - "deeptools/**"
+      - "diff_omics_r/**"
       - "fithichip/**"
       - "meme/**"
       - "qc_trim_toolkit/**"
       - "rnaseq_toolkit/**"
       - "scriptmanager_samtools/**"
+      - "ucsc_kent_toolkit/**"
       - "tests/**"
       - "scripts/**"
       - "examples/**"
@@ -46,12 +50,14 @@ on:
           - bedtools
           - bowtie2
           - deeptools
+          - diff_omics_r
           - fithichip
           - meme
           - meme_mpi
           - qc_trim_toolkit
           - rnaseq_toolkit
           - scriptmanager_samtools
+          - ucsc_kent_toolkit
 
 permissions:
   contents: read

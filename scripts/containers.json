@@ -36,6 +36,15 @@
     "test_script": "tests/test_deeptools.sh"
   },
   {
+    "target": "diff_omics_r",
+    "dir": "diff_omics_r",
+    "def_file": "diff_omics_r/diff_omics_r_1.0.def",
+    "sif": "diff_omics_r_1.0.sif",
+    "oras_repo": "diff_omics_r",
+    "oras_tag": "1.0",
+    "test_script": "tests/test_diff_omics_r.sh"
+  },
+  {
     "target": "fithichip",
     "dir": "fithichip",
     "def_file": "fithichip/fithichip_11.0.def",
@@ -88,5 +97,14 @@
     "oras_repo": "scriptmanager_samtools",
     "oras_tag": "1.3",
     "test_script": "tests/test_scriptmanager_samtools.sh"
+  },
+  {
+    "target": "ucsc_kent_toolkit",
+    "dir": "ucsc_kent_toolkit",
+    "def_file": "ucsc_kent_toolkit/ucsc_kent_toolkit_1.0.def",
+    "sif": "ucsc_kent_toolkit_1.0.sif",
+    "oras_repo": "ucsc_kent_toolkit",
+    "oras_tag": "1.0",
+    "test_script": "tests/test_ucsc_kent_toolkit.sh"
   }
 ]

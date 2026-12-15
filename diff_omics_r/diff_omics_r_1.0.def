@@ -1,0 +1,154 @@
+Bootstrap: docker
+From: mambaorg/micromamba:2.3.0-debian12-slim
+
+%labels
+    Author William KM Lai
+    Version 1.0
+    Software r-base=4.3, deseq2=1.42.0, edger=4.0.16, limma=3.58.1, tximport=1.30.0, diffbind=3.12.0, csaw=1.36.0, chipseeker=1.38.0, fgsea=1.28.0, clusterprofiler=4.10.0
+    Description "R/Bioconductor differential transcriptomics and epigenomics container (DESeq2, edgeR, limma, tximport, DiffBind, csaw, ChIPseeker, fgsea, clusterProfiler)"
+    org.opencontainers.image.vendor "EpiGenomicsCode"
+    org.opencontainers.image.licenses "MIT"
+    org.opencontainers.image.source "https://github.com/EpiGenomicsCode/EGC-containers"
+
+%help
+    Apptainer/Singularity container providing a self-contained, host-isolated
+    R 4.3 + Bioconductor 3.18 stack for differential expression, differential
+    chromatin binding, peak annotation, and gene-set enrichment on HPC clusters.
+
+    Includes:
+      - Differential expression: DESeq2 1.42.0, edgeR 4.0.16, limma 3.58.1,
+        tximport 1.30.0, rhdf5, apeglm 1.24.0, ashr, sva, EnhancedVolcano 1.20.0
+      - Differential binding & intervals: DiffBind 3.12.0, csaw 1.36.0,
+        ChIPseeker 1.38.0, GenomicRanges 1.54.1, GenomicAlignments,
+        GenomicFeatures, rtracklayer, Rsamtools
+      - Enrichment: fgsea 1.28.0, clusterProfiler 4.10.0
+      - CLI, wrangling & plotting: optparse, data.table, dplyr, tidyr, readr,
+        tibble, stringr, ggplot2, ggrepel, pheatmap, RColorBrewer, viridis, patchwork
+
+    Usage:
+      apptainer exec diff_omics_r_1.0.sif Rscript run_deseq2.R --counts counts.tsv --out results/
+      apptainer exec diff_omics_r_1.0.sif R --version
+
+%environment
+    export MAMBA_ROOT_PREFIX=/opt/conda
+    export PATH=/opt/conda/bin:$PATH
+    export R_LIBS_SITE="/opt/conda/lib/R/library"
+    export R_PROFILE_USER="/dev/null"
+    export R_ENVIRON_USER="/dev/null"
+    export R_LIBS_USER="/nonexistent"
+    export LC_ALL=C.UTF-8
+    export LANG=C.UTF-8
+    export PYTHONNOUSERSITE=1
+    unset PYTHONPATH
+    unset LD_LIBRARY_PATH
+    unset PERL5LIB
+    unset PERL_LOCAL_LIB_ROOT
+
+%post
+    set -e
+    export MAMBA_ROOT_PREFIX=/opt/conda
+    export PATH=/opt/conda/bin:$PATH
+
+    printf '%s\n' \
+        'channels:' \
+        '  - conda-forge' \
+        '  - bioconda' \
+        'channel_priority: strict' > /opt/conda/.condarc
+
+    micromamba install -y -n base \
+        -c conda-forge \
+        -c bioconda \
+        r-base=4.3 \
+        r-optparse \
+        r-data.table \
+        r-dplyr \
+        r-tidyr \
+        r-readr \
+        r-tibble \
+        r-stringr \
+        r-ggplot2 \
+        r-ggrepel \
+        r-pheatmap \
+        r-rcolorbrewer \
+        r-viridis \
+        r-patchwork \
+        r-ashr \
+        bioconductor-deseq2=1.42.0 \
+        bioconductor-edger=4.0.16 \
+        bioconductor-limma=3.58.1 \
+        bioconductor-tximport=1.30.0 \
+        bioconductor-rhdf5 \
+        bioconductor-apeglm=1.24.0 \
+        bioconductor-sva \
+        bioconductor-enhancedvolcano=1.20.0 \
+        bioconductor-genomicranges=1.54.1 \
+        bioconductor-genomicalignments \
+        bioconductor-genomicfeatures \
+        bioconductor-rtracklayer \
+        bioconductor-rsamtools \
+        bioconductor-diffbind=3.12.0 \
+        bioconductor-csaw=1.36.0 \
+        bioconductor-chipseeker=1.38.0 \
+        bioconductor-fgsea=1.28.0 \
+        bioconductor-clusterprofiler=4.10.0
+
+    micromamba list -n base > /opt/egc-manifest.txt
+    chmod a+r /opt/egc-manifest.txt
+
+    micromamba clean --all --yes
+    rm -rf /opt/conda/pkgs
+    chmod -R a+rX /opt/conda
+
+%runscript
+    if [ $# -eq 0 ]; then
+        echo "Differential Omics R/Bioconductor container (diff_omics_r_1.0.sif)"
+        echo "Includes (R 4.3 + Bioconductor 3.18):"
+        echo "  - RNA-seq DE:      DESeq2, edgeR, limma, tximport, rhdf5, apeglm, ashr, sva, EnhancedVolcano"
+        echo "  - Epigenomics:     DiffBind, csaw, ChIPseeker, GenomicRanges, GenomicFeatures, rtracklayer, Rsamtools"
+        echo "  - Enrichment:      fgsea, clusterProfiler"
+        echo "  - Wrangling/Plots: optparse, data.table, dplyr, tidyr, readr, ggplot2, ggrepel, pheatmap, patchwork"
+        echo ""
+        echo "Examples:"
+        echo "  apptainer exec diff_omics_r_1.0.sif Rscript analysis.R --help"
+        echo "  apptainer exec diff_omics_r_1.0.sif R --version"
+        exit 0
+    fi
+    exec "$@"
+
+%test
+    set -e
+    export MAMBA_ROOT_PREFIX=/opt/conda
+    export PATH=/opt/conda/bin:$PATH
+    export R_LIBS_SITE="/opt/conda/lib/R/library"
+    export R_PROFILE_USER="/dev/null"
+    export R_ENVIRON_USER="/dev/null"
+    export R_LIBS_USER="/nonexistent"
+    export LC_ALL=C.UTF-8
+    export PYTHONNOUSERSITE=1
+    unset PYTHONPATH LD_LIBRARY_PATH PERL5LIB PERL_LOCAL_LIB_ROOT
+
+    R --version
+    Rscript --version
+    test -s /opt/egc-manifest.txt
+
+    if ldd /opt/conda/lib/R/bin/exec/R 2>/dev/null | grep -q "not found"; then
+        echo "ERROR: Missing shared libraries for R binary" >&2
+        ldd /opt/conda/lib/R/bin/exec/R >&2
+        exit 1
+    fi
+
+    Rscript -e '
+        pkgs <- c(
+            "DESeq2", "edgeR", "limma", "tximport", "rhdf5", "apeglm", "ashr",
+            "sva", "EnhancedVolcano", "GenomicRanges", "GenomicAlignments",
+            "GenomicFeatures", "rtracklayer", "Rsamtools", "DiffBind", "csaw",
+            "ChIPseeker", "fgsea", "clusterProfiler", "optparse", "data.table",
+            "dplyr", "tidyr", "readr", "tibble", "stringr", "ggplot2",
+            "ggrepel", "pheatmap", "RColorBrewer", "viridis", "patchwork"
+        )
+        for (pkg in pkgs) {
+            if (!requireNamespace(pkg, quietly = TRUE))
+                stop(paste("MISSING R package:", pkg))
+            cat(sprintf("  %-20s %s\n", pkg, as.character(packageVersion(pkg))))
+        }
+    '

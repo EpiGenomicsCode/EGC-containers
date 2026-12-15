@@ -22,7 +22,7 @@ SHELL_SECTIONS = ["%environment", "%post", "%runscript", "%test"]
 LOWER_SNAKE_RE = re.compile(r"^[a-z0-9]+(?:_[a-z0-9]+)*$")
 
 UNVERSIONED_RE = re.compile(
-    r"\b(?:aligner_toolkit|bedtools|bowtie2|deeptools|fithichip|meme|meme_mpi|qc_trim_toolkit|rnaseq_toolkit|scriptmanager_samtools)\.(?:def|sif)\b"
+    r"\b(?:aligner_toolkit|bedtools|bowtie2|deeptools|diff_omics_r|fithichip|meme|meme_mpi|qc_trim_toolkit|rnaseq_toolkit|scriptmanager_samtools|ucsc_kent_toolkit)\.(?:def|sif)\b"
 )
 
 STALE_PATTERNS = [
