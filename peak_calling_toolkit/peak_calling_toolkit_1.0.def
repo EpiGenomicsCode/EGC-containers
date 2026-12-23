@@ -29,6 +29,7 @@ Stage: builder
         -c conda-forge \
         -c bioconda \
         python=3.11 \
+        "setuptools<80" \
         macs2=2.2.9.1 \
         macs3=3.0.4 \
         "numba>=0.60" \
@@ -48,6 +49,9 @@ Stage: builder
         bedtools=2.31.1 \
         ucsc-bedgraphtobigwig \
         pigz=2.8
+
+    # Verify pkg_resources (required at runtime by epic2) is present under setuptools<80
+    python3 -c "import pkg_resources"
 
     # Redirect Numba disk cache away from the read-only .sif site-packages into
     # per-user node-local scratch ($SLURMTMPDIR or /tmp) so @njit(cache=True) in
@@ -185,6 +189,7 @@ Stage: runtime
 
 %environment
     export MAMBA_ROOT_PREFIX=/opt/conda
+    export CONDA_PREFIX=/opt/conda
     export JAVA_HOME=/opt/conda
     export PATH="/usr/local/bin:/opt/conda/bin:$PATH"
     export R_LIBS_SITE="/opt/conda/lib/R/library"
@@ -250,6 +255,7 @@ Stage: runtime
 %test
     set -e
     export MAMBA_ROOT_PREFIX=/opt/conda
+    export CONDA_PREFIX=/opt/conda
     export JAVA_HOME=/opt/conda
     export PATH="/usr/local/bin:/opt/conda/bin:$PATH"
     export R_LIBS_SITE="/opt/conda/lib/R/library"
