@@ -28,7 +28,7 @@ Bundled workflow helpers: `meme 5.5.8` (with `openjdk 17`), `samtools`, `htslib`
 - **Install locations:**
   - Conda stack + `EGC-genetrack`: `/opt/conda/bin`
   - `EGC-chexmix` shadow JAR: `/opt/chexmix/chexmix.jar` (wrapped by `/usr/local/bin/chexmix`)
-  - Convenience symlinks: `/usr/local/bin/genrich` → `Genrich`, `/usr/local/bin/seacr` → `SEACR_1.3.sh`
+  - Convenience wrappers/symlinks: `/usr/local/bin/genrich` → `Genrich`, `/usr/local/bin/seacr` wrapper → `/opt/conda/bin/SEACR_1.3.sh` (preserves `dirname $0` for `SEACR_1.3.R`)
 
 > **Read-only `.sif` Numba cache handling:** `EGC-genetrack` uses Numba `@njit(cache=True)`. This container installs a `sitecustomize.py` hook that automatically routes `NUMBA_CACHE_DIR` to `${SLURMTMPDIR:-/tmp}/egc_numba_<uid>` when unset, avoiding read-only filesystem errors and multi-user `/tmp` collisions on HPC compute nodes.
 
@@ -139,6 +139,8 @@ apptainer exec peak_calling_toolkit_1.0.sif gopeaks \
 apptainer exec peak_calling_toolkit_1.0.sif epic2 \
     -t h3k27me3.bam -c input.bam \
     --chromsizes hg38.chrom.sizes \
+    --effective-genome-fraction 0.85 \
+    --guess-bampe \
     --bin-size 200 --gaps-allowed 3 \
     -o epic2_out/h3k27me3_domains.bed
 ```

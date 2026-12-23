@@ -4,50 +4,17 @@ on:
   push:
     branches:
       - main
-    paths:
-      - "aligner_toolkit/**"
-      - "bedtools/**"
-      - "bowtie2/**"
-      - "deeptools/**"
-      - "diff_omics_r/**"
-      - "fithichip/**"
-      - "meme/**"
-      - "peak_calling_toolkit/**"
-      - "qc_trim_toolkit/**"
-      - "rnaseq_toolkit/**"
-      - "scriptmanager_samtools/**"
-      - "ucsc_kent_toolkit/**"
-      - "tests/**"
-      - "scripts/**"
-      - "examples/**"
-      - ".github/workflows/ci.yml"
   pull_request:
-    paths:
-      - "aligner_toolkit/**"
-      - "bedtools/**"
-      - "bowtie2/**"
-      - "deeptools/**"
-      - "diff_omics_r/**"
-      - "fithichip/**"
-      - "meme/**"
-      - "peak_calling_toolkit/**"
-      - "qc_trim_toolkit/**"
-      - "rnaseq_toolkit/**"
-      - "scriptmanager_samtools/**"
-      - "ucsc_kent_toolkit/**"
-      - "tests/**"
-      - "scripts/**"
-      - "examples/**"
-      - ".github/workflows/ci.yml"
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       target:
-        description: "Container target to build ('all' or a specific target name from scripts/containers.json)"
+        description: "Container package to build (select one target, or 'all' to rebuild every package)"
         required: true
-        default: "all"
+        default: "aligner_toolkit"
         type: choice
         options:
-          - all
           - aligner_toolkit
           - bedtools
           - bowtie2
@@ -61,6 +28,11 @@ on:
           - rnaseq_toolkit
           - scriptmanager_samtools
           - ucsc_kent_toolkit
+          - all
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -85,79 +57,10 @@ jobs:
         id: select
         env:
           EVENT_NAME: ${{ github.event_name }}
-          DISPATCH_TARGET: ${{ inputs.target || 'all' }}
+          DISPATCH_TARGET: ${{ inputs.target || '' }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
           PUSH_BEFORE_SHA: ${{ github.event.before || '' }}
-        run: |
-          python3 - << 'PY'
-          import json, os, subprocess
-
-          with open("scripts/containers.json", "r", encoding="utf-8") as fh:
-              catalog = json.load(fh)
-
-          event = os.environ["EVENT_NAME"]
-          selected = []
-
-          if event == "workflow_dispatch":
-              target = os.environ.get("DISPATCH_TARGET", "all")
-              if target == "all":
-                  selected = catalog
-              else:
-                  selected = [c for c in catalog if c["target"] == target]
-          else:
-              base = ""
-              if event == "pull_request":
-                  base = os.environ.get("PR_BASE_SHA", "")
-              elif event == "push":
-                  before = os.environ.get("PUSH_BEFORE_SHA", "")
-                  if before and set(before) != {"0"}:
-                      base = before
-
-              changed = []
-              if base:
-                  proc = subprocess.run(
-                      ["git", "diff", "--name-only", f"{base}...HEAD"],
-                      text=True,
-                      capture_output=True,
-                  )
-                  if proc.returncode == 0:
-                      changed = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
-                  else:
-                      # Fallback if before SHA is unavailable in shallow/rebased history
-                      changed = ["__ALL__"]
-              else:
-                  changed = ["__ALL__"]
-
-              shared_triggers = (
-                  "__ALL__",
-                  ".github/workflows/ci.yml",
-                  "scripts/containers.json",
-                  "scripts/export_manifest.sh",
-              )
-              if any(
-                  p in shared_triggers or p.startswith("tests/data/")
-                  for p in changed
-              ):
-                  selected = catalog
-              else:
-                  for item in catalog:
-                      prefix = item["dir"] + "/"
-                      if any(
-                          p == item["def_file"]
-                          or p == item["test_script"]
-                          or (p.startswith(prefix) and not p.endswith(".def") and not p.endswith("/README.md"))
-                          for p in changed
-                      ):
-                          selected.append(item)
-
-          matrix_json = json.dumps({"include": selected}, separators=(",", ":"))
-          has_targets = "true" if selected else "false"
-          print(f"Selected {len(selected)} target(s): {[c['target'] for c in selected]}")
-
-          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-              out.write(f"matrix={matrix_json}\n")
-              out.write(f"has_targets={has_targets}\n")
-          PY
+        run: python3 scripts/select_ci_matrix.py
 
   build-test-publish:
     name: Build, test & publish (${{ matrix.target }})

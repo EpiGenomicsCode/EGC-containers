@@ -19,8 +19,8 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 echo "=== 1. Container %test ==="
 "$ENGINE" test "$SIF_PATH"
 
-echo "=== 2. Generate synthetic paired-end ChIP-exo/ChIP-seq toy BAMs (10 kb chr1) ==="
-printf 'chr1\t10000\n' > "${TMP_DIR}/toy10k.chrom.sizes"
+echo "=== 2. Generate synthetic paired-end ChIP-exo/ChIP-seq toy BAMs (50 kb chr1) ==="
+printf 'chr1\t50000\n' > "${TMP_DIR}/toy50k.chrom.sizes"
 
 cat << 'PYGEN' > "${TMP_DIR}/make_toy_bams.py"
 import os
@@ -31,7 +31,7 @@ import pysam
 out_dir = sys.argv[1]
 header = {
     "HD": {"VN": "1.6", "SO": "coordinate"},
-    "SQ": [{"SN": "chr1", "LN": 10000}],
+    "SQ": [{"SN": "chr1", "LN": 50000}],
 }
 read_len = 36
 seq = "ACGTACGTACGTACGTACGTACGTACGTACGTACGT"
@@ -77,36 +77,41 @@ def add_pair(records, name, r1_start, r1_reverse, r2_start, r2_reverse):
     records.append(r2)
 
 
-def write_bam(path, peaks, seed, bg_step=250):
+def write_bam(path, peaks, seed, bg_step=400):
     rng = random.Random(seed)
     records = []
     idx = 0
 
     # Two sharp ChIP-exo-like peaks with Watson R1 5' at peak-15 and Crick R1 5' at peak+15
+    # Varied paired-end fragment lengths (75..145 bp) keep fragments unique under duplicate filters
     for peak in peaks:
         for _ in range(40):
             idx += 1
-            j = rng.randint(-2, 2)
-            # Forward Read 1 (5' end = peak - 15 + j), Reverse Read 2 downstream (+60 bp)
+            j = max(-8, min(8, int(round(rng.gauss(0, 3)))))
+            frag_len = rng.randint(75, 145)
+            # Forward Read 1 (5' end = peak - 15 + j), Reverse Read 2 downstream
             r1_s = peak - 15 + j
-            r2_s = r1_s + 60
+            r2_s = r1_s + frag_len - read_len
             add_pair(records, f"pk_f_{idx}", r1_s, False, r2_s, True)
 
         for _ in range(40):
             idx += 1
-            j = rng.randint(-2, 2)
-            # Reverse Read 1 (5' end = r1_s + read_len - 1 = peak + 15 + j), Forward Read 2 upstream (-60 bp)
+            j = max(-8, min(8, int(round(rng.gauss(0, 3)))))
+            frag_len = rng.randint(75, 145)
+            # Reverse Read 1 (5' end = r1_s + read_len - 1 = peak + 15 + j), Forward Read 2 upstream
             r1_s = peak + 15 + j - (read_len - 1)
-            r2_s = r1_s - 60
+            r2_s = r1_s - (frag_len - read_len)
             add_pair(records, f"pk_r_{idx}", r1_s, True, r2_s, False)
 
-    # Uniform sparse paired-end background across chr1
-    for pos in range(200, 9600, bg_step):
+    # Uniform sparse paired-end background across 50 kb chr1
+    for pos in range(400, 49400, bg_step):
         idx += 1
+        frag_len = rng.randint(85, 130)
+        offset = frag_len - read_len
         if idx % 2 == 0:
-            add_pair(records, f"bg_f_{idx}", pos, False, pos + 60, True)
+            add_pair(records, f"bg_f_{idx}", pos, False, pos + offset, True)
         else:
-            add_pair(records, f"bg_r_{idx}", pos + 60, True, pos, False)
+            add_pair(records, f"bg_r_{idx}", pos + offset, True, pos, False)
 
     records.sort(key=lambda r: (r.reference_id, r.reference_start, r.query_name))
     with pysam.AlignmentFile(path, "wb", header=header) as out_bam:
@@ -114,9 +119,9 @@ def write_bam(path, peaks, seed, bg_step=250):
             out_bam.write(rec)
 
 
-write_bam(os.path.join(out_dir, "rep1.bam"), peaks=[2000, 6000], seed=101, bg_step=250)
-write_bam(os.path.join(out_dir, "rep2.bam"), peaks=[2000, 6000], seed=202, bg_step=250)
-write_bam(os.path.join(out_dir, "ctrl.bam"), peaks=[], seed=303, bg_step=125)
+write_bam(os.path.join(out_dir, "rep1.bam"), peaks=[10000, 35000], seed=101, bg_step=400)
+write_bam(os.path.join(out_dir, "rep2.bam"), peaks=[10000, 35000], seed=202, bg_step=400)
+write_bam(os.path.join(out_dir, "ctrl.bam"), peaks=[], seed=303, bg_step=200)
 print("Generated rep1.bam, rep2.bam, ctrl.bam")
 PYGEN
 
@@ -163,10 +168,11 @@ mkdir -p "${TMP_DIR}/cm_dir"
 "$ENGINE" exec --bind "${TMP_DIR}" "$SIF_PATH" bash -c "
     set -euo pipefail
     JAVA_OPTS='-Xmx2g' chexmix \
-        --geninfo '${TMP_DIR}/toy10k.chrom.sizes' \
+        --geninfo '${TMP_DIR}/toy50k.chrom.sizes' \
         --expt '${TMP_DIR}/rep1.bam' \
         --ctrl '${TMP_DIR}/ctrl.bam' \
         --format BAM \
+        --scalewin 1000 \
         --nomotifs \
         --noclustering \
         --round 1 \
@@ -182,7 +188,7 @@ echo "=== 5. Functional test: MACS2 & MACS3 callpeak ==="
 "$ENGINE" exec --bind "${TMP_DIR}" "$SIF_PATH" \
     macs2 callpeak \
         -t "${TMP_DIR}/rep1.bam" -c "${TMP_DIR}/ctrl.bam" \
-        -f BAMPE -g 10000 -q 0.05 \
+        -f BAMPE -g 50000 -q 0.05 \
         --outdir "${TMP_DIR}/macs2_out" -n toy
 test -s "${TMP_DIR}/macs2_out/toy_peaks.narrowPeak"
 MACS2_N="$(wc -l < "${TMP_DIR}/macs2_out/toy_peaks.narrowPeak")"
@@ -191,7 +197,7 @@ echo "PASS: MACS2 called ${MACS2_N} narrow peaks"
 "$ENGINE" exec --bind "${TMP_DIR}" "$SIF_PATH" \
     macs3 callpeak \
         -t "${TMP_DIR}/rep1.bam" -c "${TMP_DIR}/ctrl.bam" \
-        -f BAMPE -g 10000 -q 0.05 \
+        -f BAMPE -g 50000 -q 0.05 \
         --outdir "${TMP_DIR}/macs3_out" -n toy
 test -s "${TMP_DIR}/macs3_out/toy_peaks.narrowPeak"
 MACS3_N="$(wc -l < "${TMP_DIR}/macs3_out/toy_peaks.narrowPeak")"
@@ -208,7 +214,7 @@ echo "PASS: Genrich called $(wc -l < "${TMP_DIR}/genrich.narrowPeak") peaks"
 "$ENGINE" exec --bind "${TMP_DIR}" "$SIF_PATH" bash -c "
     set -euo pipefail
     bedtools genomecov -ibam '${TMP_DIR}/rep1.bam' -bg > '${TMP_DIR}/rep1.bg'
-    SEACR_1.3.sh '${TMP_DIR}/rep1.bg' 0.05 non stringent '${TMP_DIR}/seacr'
+    seacr '${TMP_DIR}/rep1.bg' 0.05 non stringent '${TMP_DIR}/seacr'
 "
 test -s "${TMP_DIR}/seacr.stringent.bed"
 echo "PASS: SEACR called $(wc -l < "${TMP_DIR}/seacr.stringent.bed") regions"
@@ -225,8 +231,10 @@ echo "PASS: GoPeaks called $(wc -l < "$GP_BED") peaks (${GP_BED})"
 "$ENGINE" exec --bind "${TMP_DIR}" "$SIF_PATH" \
     epic2 \
         -t "${TMP_DIR}/rep1.bam" -c "${TMP_DIR}/ctrl.bam" \
-        --chromsizes "${TMP_DIR}/toy10k.chrom.sizes" \
-        --bin-size 100 \
+        --chromsizes "${TMP_DIR}/toy50k.chrom.sizes" \
+        --effective-genome-fraction 0.9 \
+        --guess-bampe \
+        --bin-size 200 \
         -o "${TMP_DIR}/epic2.bed"
 test -s "${TMP_DIR}/epic2.bed"
 echo "PASS: epic2 wrote $(grep -cv '^#' "${TMP_DIR}/epic2.bed" || true) enriched islands"
@@ -234,7 +242,7 @@ echo "PASS: epic2 wrote $(grep -cv '^#' "${TMP_DIR}/epic2.bed" || true) enriched
 "$ENGINE" exec --bind "${TMP_DIR}" "$SIF_PATH" bash -c "
     set -euo pipefail
     makeTagDirectory '${TMP_DIR}/homer_tags' '${TMP_DIR}/rep1.sam' -format sam
-    findPeaks '${TMP_DIR}/homer_tags' -style factor -gsize 10000 -o '${TMP_DIR}/homer_peaks.txt'
+    findPeaks '${TMP_DIR}/homer_tags' -style factor -gsize 50000 -o '${TMP_DIR}/homer_peaks.txt'
 "
 test -s "${TMP_DIR}/homer_peaks.txt"
 HOMER_N="$(grep -cv '^#' "${TMP_DIR}/homer_peaks.txt" || true)"

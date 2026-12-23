@@ -104,9 +104,17 @@ Stage: builder
         > /usr/local/bin/chexmix
     chmod a+rx /usr/local/bin/chexmix
 
-    # Convenience lowercase symlinks alongside upstream Genrich and SEACR_1.3.sh
+    # Convenience lowercase symlink for Genrich and wrapper for SEACR_1.3.sh
+    # (wrapper preserves $0=/opt/conda/bin/SEACR_1.3.sh so dirname $0 locates SEACR_1.3.R)
     ln -sf /opt/conda/bin/Genrich /usr/local/bin/genrich
-    ln -sf /opt/conda/bin/SEACR_1.3.sh /usr/local/bin/seacr
+    printf '%s\n' \
+        '#!/bin/sh' \
+        'exec /opt/conda/bin/SEACR_1.3.sh "$@"' \
+        > /usr/local/bin/seacr
+    chmod a+rx /usr/local/bin/seacr
+    test -x /opt/conda/bin/SEACR_1.3.sh
+    test -x /usr/local/bin/seacr
+    test -x /usr/local/bin/genrich
 
     {
         echo "# Source-built EGC repositories"
@@ -121,7 +129,7 @@ Stage: builder
     rm -rf /opt/conda/pkgs
 
     chmod -R a+rX /opt/conda /opt/chexmix
-    chmod a+rx /usr/local/bin/chexmix
+    chmod a+rx /usr/local/bin/chexmix /usr/local/bin/seacr
     chmod a+r /opt/egc-manifest.txt
 
     # Bundle Stage 1 artifacts inside /opt (Apptainer bind-mounts host /tmp during %post)
@@ -214,8 +222,11 @@ Stage: runtime
     echo "export R_LIBS_USER=/nonexistent" >> /etc/bash.bashrc
 
     chmod -R a+rX /opt/conda /opt/chexmix
-    chmod a+rx /usr/local/bin/chexmix
+    chmod a+rx /usr/local/bin/chexmix /usr/local/bin/seacr
     chmod a+r /opt/egc-manifest.txt
+    test -x /usr/local/bin/genrich
+    test -x /usr/local/bin/seacr
+    test -x /usr/local/bin/chexmix
 
 %runscript
     if [ $# -eq 0 ]; then
@@ -250,6 +261,12 @@ Stage: runtime
     export LC_ALL=C.UTF-8
     unset PYTHONPATH LD_LIBRARY_PATH PERL5LIB PERL_LOCAL_LIB_ROOT
 
+    # Isolate %test in a writable temp dir so tools like chexmix/multigps never
+    # write into / during build or fail on a read-only CWD during apptainer test
+    TEST_TMP="$(mktemp -d)"
+    trap 'rm -rf "$TEST_TMP"' EXIT
+    cd "$TEST_TMP"
+
     echo "=== 1. EGC-genetrack & Numba cache isolation ==="
     command -v egc-genetrack
     command -v genetrack
@@ -271,20 +288,31 @@ Stage: runtime
     echo "=== 3. MACS2, MACS3, Genrich, SEACR, GoPeaks, epic2, HOMER, MultiGPS ==="
     macs2 --version
     macs3 --version
-    Genrich --version
+    command -v Genrich
     command -v genrich
-    seacr_out="$(SEACR_1.3.sh 2>&1 || true)"
-    printf '%s\n' "$seacr_out" | head -n 3
-    printf '%s\n' "$seacr_out" | grep -qi "SEACR"
+    genrich_out="$(Genrich --version 2>&1 || true)"
+    printf '%s\n' "$genrich_out"
+    printf '%s\n' "$genrich_out" | grep -qi "Genrich, version"
+    command -v SEACR_1.3.sh
     command -v seacr
-    gopeaks --version
-    epic2 --version
+    seacr_out="$(seacr 2>&1 || true)"
+    printf '%s\n' "$seacr_out" | head -n 3
+    printf '%s\n' "$seacr_out" | grep -qi "Sparse Enrichment"
+    command -v gopeaks
+    gopeaks_out="$(gopeaks --version 2>&1 || true)"
+    printf '%s\n' "$gopeaks_out"
+    printf '%s\n' "$gopeaks_out" | grep -qi "1\.0\.0"
+    command -v epic2
+    epic2_out="$(epic2 --version 2>&1 || true)"
+    printf '%s\n' "$epic2_out"
+    printf '%s\n' "$epic2_out" | grep -qi "0\.0\.54"
     command -v makeTagDirectory
     command -v findPeaks
     command -v annotatePeaks.pl
     homer_out="$(findPeaks 2>&1 || true)"
     printf '%s\n' "$homer_out" | head -n 3
     printf '%s\n' "$homer_out" | grep -qi "findPeaks"
+    command -v multigps
     multigps_out="$(multigps --help 2>&1 || true)"
     printf '%s\n' "$multigps_out" | head -n 3
     printf '%s\n' "$multigps_out" | grep -qi "MultiGPS"

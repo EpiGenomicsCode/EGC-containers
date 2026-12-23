@@ -59,22 +59,22 @@ def parse_def_sections(text: str) -> dict[str, list[list[str]]]:
     return sections
 
 
-def validate_catalog(def_files: list[str], errors: list[str]) -> int:
+def validate_catalog(def_files: list[str], errors: list[str]) -> list[dict]:
     catalog_path = "scripts/containers.json"
     if not os.path.isfile(catalog_path):
         errors.append(f"Missing container catalog: {catalog_path}")
-        return 0
+        return []
 
     try:
         with open(catalog_path, "r", encoding="utf-8") as fh:
             catalog = json.load(fh)
     except Exception as exc:
         errors.append(f"{catalog_path}: invalid JSON ({exc})")
-        return 0
+        return []
 
     if not isinstance(catalog, list) or not catalog:
         errors.append(f"{catalog_path}: expected a non-empty JSON list")
-        return 0
+        return []
 
     required_keys = {"target", "dir", "def_file", "sif", "oras_repo", "oras_tag", "test_script"}
     seen_targets: set[str] = set()
@@ -121,7 +121,74 @@ def validate_catalog(def_files: list[str], errors: list[str]) -> int:
     for missing_def in sorted(catalog_defs - repo_defs):
         errors.append(f"{catalog_path}: references non-existent .def file {missing_def}")
 
-    return len(catalog)
+    return catalog
+
+
+def validate_ci_workflow(catalog: list[dict], errors: list[str]) -> None:
+    selector_path = "scripts/select_ci_matrix.py"
+    if not os.path.isfile(selector_path):
+        errors.append(f"Missing CI matrix selector: {selector_path}")
+    else:
+        if not os.access(selector_path, os.X_OK):
+            errors.append(f"{selector_path}: script must be executable")
+        with open(selector_path, "r", encoding="utf-8") as fh:
+            selector_text = fh.read()
+        if "__ALL__" in selector_text:
+            errors.append(f"{selector_path}: contains disallowed global '__ALL__' fallback")
+
+    ci_path = ".github/workflows/ci.yml"
+    if not os.path.isfile(ci_path):
+        errors.append(f"Missing CI workflow: {ci_path}")
+        return
+
+    with open(ci_path, "r", encoding="utf-8") as fh:
+        ci_text = fh.read()
+
+    if selector_path not in ci_text:
+        errors.append(f"{ci_path}: must invoke '{selector_path}' for incremental matrix selection")
+    if "__ALL__" in ci_text:
+        errors.append(f"{ci_path}: contains disallowed global '__ALL__' trigger")
+    if re.search(r'^\s*default:\s*["\']?all["\']?\s*$', ci_text, re.M):
+        errors.append(f"{ci_path}: workflow_dispatch target default must not be 'all'")
+
+    lines = ci_text.splitlines()
+    options: list[str] = []
+    in_options = False
+    options_indent = -1
+    for line in lines:
+        if not in_options:
+            match = re.match(r"^(\s*)options:\s*$", line)
+            if match:
+                in_options = True
+                options_indent = len(match.group(1))
+            continue
+
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if indent <= options_indent:
+            break
+        item_match = re.match(r"^\s*-\s+([A-Za-z0-9_.-]+)\s*$", line)
+        if item_match:
+            options.append(item_match.group(1))
+
+    if not options:
+        errors.append(f"{ci_path}: could not parse workflow_dispatch target options")
+        return
+
+    expected_targets = {entry["target"] for entry in catalog if isinstance(entry, dict) and "target" in entry}
+    expected_options = expected_targets | {"all"}
+    if len(options) != len(set(options)):
+        errors.append(f"{ci_path}: duplicate entries in workflow_dispatch target options")
+    missing_opts = sorted(expected_options - set(options))
+    extra_opts = sorted(set(options) - expected_options)
+    if missing_opts:
+        errors.append(f"{ci_path}: workflow_dispatch options missing target(s): {missing_opts}")
+    if extra_opts:
+        errors.append(f"{ci_path}: workflow_dispatch options has unknown target(s): {extra_opts}")
+    if options[-1] != "all":
+        errors.append(f"{ci_path}: 'all' must be the last entry in workflow_dispatch options")
 
 
 def main() -> int:
@@ -209,7 +276,9 @@ def main() -> int:
             if re.search(pat, text, re.M):
                 errors.append(f"{path}: matched stale pattern ({label})")
 
-    catalog_count = validate_catalog(def_files, errors)
+    catalog = validate_catalog(def_files, errors)
+    validate_ci_workflow(catalog, errors)
+    catalog_count = len(catalog)
 
     readme_files = sorted(glob.glob("**/README.md", recursive=True))
     example_files = sorted(

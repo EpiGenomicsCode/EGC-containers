@@ -103,10 +103,10 @@ Apptainer/Singularity bind-mounts `$HOME` and inherits host environment variable
 
 1. Follow the lowercase `snake_case` directory and `<dir>/<dir>_<version>[_<variant>].def` naming convention.
 2. Add or update `<dir>/README.md` with pinned tool versions, install paths, build command, test command, and realistic run examples.
-3. Add or update the corresponding entry in [`scripts/containers.json`](scripts/containers.json), the root [`README.md`](README.md) Container Catalog, and [`Makefile`](Makefile), and ensure `%post` writes the resolved package manifest to `/opt/egc-manifest.txt`.
+3. Add or update the corresponding entry in [`scripts/containers.json`](scripts/containers.json), the `workflow_dispatch` target list in [`.github/workflows/ci.yml`](.github/workflows/ci.yml), the root [`README.md`](README.md) Container Catalog, and [`Makefile`](Makefile), and ensure `%post` writes the resolved package manifest to `/opt/egc-manifest.txt`.
 4. Run the static linter locally before opening a PR:
    ```bash
    make lint
    ```
 5. Add or update a functional toy-data test script in [`tests/`](tests/) (keeping fixtures under `tests/data/` small, `<100 KB`).
-6. Confirm GitHub Actions CI passes on your pull request.
+6. Confirm GitHub Actions CI passes on your pull request (CI incrementally builds and tests only the newly added or updated container package rather than rebuilding untouched containers).
