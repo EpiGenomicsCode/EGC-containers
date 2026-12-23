@@ -6,7 +6,7 @@ Both **Nextflow** and **Snakemake** natively pull Apptainer/Singularity `.sif` i
 
 ## Nextflow
 
-Include [`nextflow.config`](nextflow.config) in your run and tag each Nextflow process with the matching `label` (`qc_trim`, `align`, `rnaseq`, `bedtools`, `bowtie2`, `deeptools`, `diff_omics_r`, `scriptmanager`, `ucsc_kent`, `meme`, `meme_mpi`, `fithichip`):
+Include [`nextflow.config`](nextflow.config) in your run and tag each Nextflow process with the matching `label` (`qc_trim`, `align`, `peak_calling`, `rnaseq`, `bedtools`, `bowtie2`, `deeptools`, `diff_omics_r`, `scriptmanager`, `ucsc_kent`, `meme`, `meme_mpi`, `fithichip`):
 
 ```bash
 # Share one cached .sif directory across all lab runs (avoids filling $HOME quota)
@@ -29,7 +29,7 @@ process ALIGN_AND_SORT {
 
 ## Snakemake
 
-See [`Snakefile`](Snakefile) for a complete 3-stage `fastp` → `bwa mem | samtools sort` → `bamCoverage` pipeline using per-rule `container: "oras://..."` directives:
+See [`Snakefile`](Snakefile) for a complete 4-stage `fastp` → `bwa mem | samtools sort` → `bamCoverage` + `macs3 callpeak` pipeline using per-rule `container: "oras://..."` directives:
 
 ```bash
 # Snakemake >= 8

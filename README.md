@@ -41,8 +41,9 @@ Starting with raw FASTQ files? Use [`qc_trim_toolkit`](qc_trim_toolkit/) for qua
 
 | Assay or goal | Container workflow | What you get |
 | --- | --- | --- |
-| **ChIP-exo / PRO-cap** | [`aligner_toolkit`](aligner_toolkit/) → [`deeptools`](deeptools/#usage-examples) | Separate 5′ signal tracks for each strand |
-| **ChIP-seq / ATAC-seq / MNase-seq** | [`aligner_toolkit`](aligner_toolkit/) → [`deeptools`](deeptools/#usage-examples) | Coverage tracks, heatmaps and profiles |
+| **ChIP-exo / PRO-cap** | [`aligner_toolkit`](aligner_toolkit/) → [`peak_calling_toolkit`](peak_calling_toolkit/) (`EGC-genetrack`, `EGC-chexmix`) → [`deeptools`](deeptools/#usage-examples) | Base-pair binding events, motif subtypes & stranded 5′ signal tracks |
+| **ChIP-seq / ATAC-seq / MNase-seq** | [`aligner_toolkit`](aligner_toolkit/) → [`peak_calling_toolkit`](peak_calling_toolkit/) (`MACS3`, `MACS2`, `Genrich`, `HOMER`, `MultiGPS`) → [`deeptools`](deeptools/#usage-examples) | Narrow/broad peak calls, coverage tracks, heatmaps and profiles |
+| **CUT&RUN / CUT&Tag & broad histones** | [`aligner_toolkit`](aligner_toolkit/) → [`peak_calling_toolkit`](peak_calling_toolkit/) (`SEACR`, `GoPeaks`, `epic2`) → [`diff_omics_r`](diff_omics_r/) | Sparse-background peaks, broad histone domains & differential binding |
 | **RNA-seq** | [`rnaseq_toolkit`](rnaseq_toolkit/) → [`diff_omics_r`](diff_omics_r/) (or [`deeptools`](deeptools/) for genomic BAM coverage tracks) | Gene counts, transcript abundance, differential expression & enrichment |
 | **HiChIP** | [`fithichip`](fithichip/) (HiC-Pro → FitHiChIP) | Valid read pairs and chromatin loop calls |
 | **Motif discovery** | [`bedtools`](bedtools/) (extract FASTA) → [`meme`](meme/) or [`meme_mpi`](meme/) for parallel runs | Motifs in peak or promoter sequences |
@@ -83,6 +84,7 @@ This repository serves:
 | [`diff_omics_r`](diff_omics_r/) | [`diff_omics_r_1.0.def`](diff_omics_r/diff_omics_r_1.0.def) | `diff_omics_r_1.0.sif` | `diff_omics_r:1.0` | `R` 4.3, `DESeq2` 1.42.0, `edgeR` 4.0.16, `limma` 3.58.1, `tximport` 1.30.0, `DiffBind` 3.12.0, `csaw` 1.36.0, `ChIPseeker` 1.38.0, `fgsea` 1.28.0, `clusterProfiler` 4.10.0 | Differential expression, differential chromatin binding, peak annotation & GSEA |
 | [`fithichip`](fithichip/) | [`fithichip_11.0.def`](fithichip/fithichip_11.0.def) | `fithichip_11.0.sif` | `fithichip:11.0` | `FitHiChIP` 11.0, `HiC-Pro` 3.1.0, `python` 3.11, `R` 4.3 (+ `bowtie2`, `samtools`, `bedtools`, `macs2`, `cooler`, `hic-straw`, `iced`, `GenomicRanges`, `edgeR`) | HiChIP chromatin loop calling and differential loop analysis |
 | [`meme`](meme/) | [`meme_5.5.8.def`](meme/meme_5.5.8.def), [`meme_5.5.8_mpi.def`](meme/meme_5.5.8_mpi.def) | `meme_5.5.8.sif`, `meme_5.5.8_mpi.sif` | `meme:5.5.8`, `meme_mpi:5.5.8` | `MEME Suite` 5.5.8 (micromamba build & 2-stage OpenMPI source build for multi-core `meme -p`) | De novo motif discovery and scanning (`meme`, `meme-chip`, `fimo`, `tomtom`) |
+| [`peak_calling_toolkit`](peak_calling_toolkit/) | [`peak_calling_toolkit_1.0.def`](peak_calling_toolkit/peak_calling_toolkit_1.0.def) | `peak_calling_toolkit_1.0.sif` | `peak_calling_toolkit:1.0` | `EGC-genetrack` 3.0.0, `EGC-chexmix` 1.0, `MACS2` 2.2.9.1, `MACS3` 3.0.4, `Genrich` 0.6.2, `SEACR` 1.3, `GoPeaks` 1.0.0, `epic2` 0.0.54, `HOMER` 5.1, `MultiGPS` 0.74 (+ `MEME` 5.5.8, `samtools`, `bedtools`, `bedGraphToBigWig`) | ChIP-exo, ChIP-seq, ATAC-seq, CUT&RUN, CUT&Tag, MNase-seq & broad histone peak calling |
 | [`qc_trim_toolkit`](qc_trim_toolkit/) | [`qc_trim_toolkit_1.0.def`](qc_trim_toolkit/qc_trim_toolkit_1.0.def) | `qc_trim_toolkit_1.0.sif` | `qc_trim_toolkit:1.0` | `FastQC` 0.12.1, `MultiQC` 1.27, `fastp` 0.24.0, `Cutadapt` 5.0, `Trim Galore` 0.6.10, `pigz` 2.8 | FASTQ quality control, adapter trimming, and MultiQC reporting |
 | [`rnaseq_toolkit`](rnaseq_toolkit/) | [`rnaseq_toolkit_1.0.def`](rnaseq_toolkit/rnaseq_toolkit_1.0.def) | `rnaseq_toolkit_1.0.sif` | `rnaseq_toolkit:1.0` | `STAR` 2.7.11b, `salmon` 1.10.3, `kallisto` 0.51.1, `samtools` 1.21, `htslib` 1.21, `HTSeq` 2.0.9, `subread` (`featureCounts`) 2.1.1, `pigz` 2.8 | Splice-aware RNA-seq alignment, read counting, alignment-free quantification |
 | [`scriptmanager_samtools`](scriptmanager_samtools/) | [`scriptmanager_samtools_1.3.def`](scriptmanager_samtools/scriptmanager_samtools_1.3.def) | `scriptmanager_samtools_1.3.sif` | `scriptmanager_samtools:1.3` | `ScriptManager` 0.15, `samtools` 1.21, `htslib` (`bgzip`, `tabix`) 1.21 | Epigenomics coordinate/BAM/figure processing and HTCondor/OSG workflows |
@@ -97,12 +99,13 @@ All GHCR images are hosted under `oras://ghcr.io/epigenomicscode/egc-containers/
 > **Runtime:** Requires **Apptainer ≥ 1.1** (recommended) or **Singularity CE ≥ 3.6** on **Linux `x86_64` (`linux/amd64`)**. CLI subcommands (`pull`, `build`, `test`, `exec`, `run`, `inspect`) are interchangeable between `apptainer` and `singularity`.
 
 ### 1. Pull Pre-Built Containers from GHCR
-CI-verified `.sif` images for all 12 containers are published to **GitHub Container Registry (`ghcr.io`)** via Apptainer's native `oras://` protocol (no `root` or local build required):
+CI-verified `.sif` images for all 13 containers are published to **GitHub Container Registry (`ghcr.io`)** via Apptainer's native `oras://` protocol (no `root` or local build required):
 
 ```bash
-# Alignment, QC & RNA-seq toolkits
+# Alignment, QC, Peak Calling & RNA-seq toolkits
 apptainer pull qc_trim_toolkit_1.0.sif        oras://ghcr.io/epigenomicscode/egc-containers/qc_trim_toolkit:1.0
 apptainer pull aligner_toolkit_1.1.sif        oras://ghcr.io/epigenomicscode/egc-containers/aligner_toolkit:1.1
+apptainer pull peak_calling_toolkit_1.0.sif   oras://ghcr.io/epigenomicscode/egc-containers/peak_calling_toolkit:1.0
 apptainer pull rnaseq_toolkit_1.0.sif         oras://ghcr.io/epigenomicscode/egc-containers/rnaseq_toolkit:1.0
 apptainer pull diff_omics_r_1.0.sif           oras://ghcr.io/epigenomicscode/egc-containers/diff_omics_r:1.0
 
@@ -121,7 +124,7 @@ apptainer pull fithichip_11.0.sif             oras://ghcr.io/epigenomicscode/egc
 
 **Bulk pulls & Makefile shortcuts** (no `root` required):
 ```bash
-# Pull all 12 containers directly on any HPC cluster WITHOUT cloning this repo
+# Pull all 13 containers directly on any HPC cluster WITHOUT cloning this repo
 curl -fsSL https://raw.githubusercontent.com/EpiGenomicsCode/EGC-containers/main/examples/ub_ccr/pull_all_containers.sh \
   | bash -s -- /path/to/containers
 
@@ -137,7 +140,7 @@ apptainer test /path/to/containers/bedtools_2.31.1.sif
 
 ### 2. Build from Definition Files (`.def`)
 ```bash
-# List all 12 versioned build targets
+# List all 13 versioned build targets
 make list
 
 # Build a single container (outputs ./qc_trim_toolkit_1.0.sif)
@@ -172,7 +175,7 @@ apptainer exec aligner_toolkit_1.1.sif bash -c '
 ## HPC Execution (UB CCR, OSG & Slurm)
 
 Ready-to-submit cluster templates live under [`examples/`](examples/):
-- **University at Buffalo CCR (`ub-hpc`, Slurm):** [`examples/ub_ccr/`](examples/ub_ccr/) — 8 Slurm batch templates (`qc_trim_reads`, `align_and_dedup`, `deeptools_chipexo_bigwig`, `scriptmanager_chipexo_pileup`, `meme_mpi_parallel`, `rnaseq_star_quant`, `diff_omics_deseq2`, `fithichip_loops`) plus [`pull_all_containers.sh`](examples/ub_ccr/pull_all_containers.sh).
+- **University at Buffalo CCR (`ub-hpc`, Slurm):** [`examples/ub_ccr/`](examples/ub_ccr/) — 9 Slurm batch templates (`qc_trim_reads`, `align_and_dedup`, `peak_calling_chipexo_chipseq`, `deeptools_chipexo_bigwig`, `scriptmanager_chipexo_pileup`, `meme_mpi_parallel`, `rnaseq_star_quant`, `diff_omics_deseq2`, `fithichip_loops`) plus [`pull_all_containers.sh`](examples/ub_ccr/pull_all_containers.sh).
 - **OSG / HTCondor (`OSPool`):** [`examples/osg_htcondor/`](examples/osg_htcondor/) — container-universe HTCondor submit template and worker script for high-throughput `scriptmanager_samtools_1.3.sif` fan-out.
 
 Key cluster practices:
@@ -221,6 +224,7 @@ EGC-containers/
 ├── diff_omics_r/             # R 4.3 + Bioconductor (DESeq2, edgeR, DiffBind, csaw, ChIPseeker) recipe & README
 ├── fithichip/                # 2-stage FitHiChIP + HiC-Pro + R/Bioconductor recipe & README
 ├── meme/                     # MEME Suite (micromamba + 2-stage OpenMPI source) recipes & README
+├── peak_calling_toolkit/     # 2-stage 10-caller epigenomics peak-calling toolkit recipe & README
 ├── qc_trim_toolkit/          # FastQC + MultiQC + fastp + Cutadapt + Trim Galore + pigz recipe & README
 ├── rnaseq_toolkit/           # RNA-seq alignment & quantification recipe & README
 ├── scriptmanager_samtools/   # 2-stage ScriptManager + samtools/htslib recipe & README
@@ -232,7 +236,7 @@ EGC-containers/
 │   └── workflows/            # Drop-in Nextflow (nextflow.config) & Snakemake (Snakefile) templates
 ├── manifests/                # Documentation & local export directory for container package manifests
 ├── scripts/                  # Validator (validate_defs.py), catalog (containers.json), manifest exporter
-├── tests/                    # Synthetic toy genomics fixtures & 12 functional test scripts
+├── tests/                    # Synthetic toy genomics fixtures & 13 functional test scripts
 ├── .github/                  # CI matrix workflow (ci.yml), Issue forms, and PR template
 ├── Makefile                  # Standardized pull, lint, build, test, and manifest targets
 ├── CONTRIBUTING.md           # Naming conventions, .def standards, and PR checklist
@@ -249,7 +253,7 @@ EGC-containers/
   make lint
   ```
   Validates lowercase version-embedded naming, required sections and OCI `%labels`, multi-stage POSIX `/bin/sh -n` and `/bin/bash -n` syntax across every `.def` scriptlet, embedded `/opt/egc-manifest.txt`, `scripts/containers.json` catalog consistency, and stale-reference checks across all READMEs and example templates.
-- **Automated build, functional tests, manifests & GHCR publishing:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs a path-filtered parallel matrix on `ubuntu-latest` for all 12 containers, executes `%test` and synthetic toy-data functional tests ([`tests/`](tests/)) as an unprivileged user, exports per-container package manifests (90-day artifacts + job summaries — see [`manifests/README.md`](manifests/README.md)), pushes verified images to both `oras://ghcr.io/epigenomicscode/egc-containers/<target>:<version>` and the immutable `<version>-<git-sha>` tag, and round-trip verifies the published SHA256 digest.
+- **Automated build, functional tests, manifests & GHCR publishing:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs a path-filtered parallel matrix on `ubuntu-latest` for all 13 containers, executes `%test` and synthetic toy-data functional tests ([`tests/`](tests/)) as an unprivileged user, exports per-container package manifests (90-day artifacts + job summaries — see [`manifests/README.md`](manifests/README.md)), pushes verified images to both `oras://ghcr.io/epigenomicscode/egc-containers/<target>:<version>` and the immutable `<version>-<git-sha>` tag, and round-trip verifies the published SHA256 digest.
 
 ---
 

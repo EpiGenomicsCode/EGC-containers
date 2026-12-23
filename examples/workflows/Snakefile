@@ -12,6 +12,7 @@ REF_FA = "genomes/hg38.fa"
 rule all:
     input:
         expand("results/bigwig/{sample}.cpm.bw", sample=SAMPLES),
+        expand("results/peaks/{sample}_peaks.narrowPeak", sample=SAMPLES),
 
 
 rule fastp_trim:
@@ -73,4 +74,26 @@ rule deeptools_bigwig:
             --binSize 10 \
             --normalizeUsing CPM \
             -p {threads}
+        """
+
+
+rule macs3_callpeak:
+    input:
+        bam=rules.bwa_align_sort.output.bam,
+        bai=rules.bwa_align_sort.output.bai,
+    output:
+        peaks="results/peaks/{sample}_peaks.narrowPeak",
+    params:
+        outdir="results/peaks",
+    container:
+        "oras://ghcr.io/epigenomicscode/egc-containers/peak_calling_toolkit:1.0"
+    shell:
+        """
+        macs3 callpeak \
+            -t {input.bam} \
+            -f BAMPE \
+            -g hs \
+            -q 0.05 \
+            --outdir {params.outdir} \
+            -n {wildcards.sample}
         """

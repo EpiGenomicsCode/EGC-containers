@@ -1,0 +1,316 @@
+Bootstrap: docker
+From: mambaorg/micromamba:2.3.0-debian12-slim
+Stage: builder
+
+%post
+    set -e
+    export DEBIAN_FRONTEND=noninteractive
+    export MAMBA_ROOT_PREFIX=/opt/conda
+    export PATH="/opt/conda/bin:$PATH"
+    export LC_ALL=C.UTF-8
+    export LANG=C.UTF-8
+
+    # Build-only system dependencies (stripped in Stage 2 runtime)
+    apt-get update -y && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        git \
+        unzip \
+        && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+    printf '%s\n' \
+        'channels:' \
+        '  - conda-forge' \
+        '  - bioconda' \
+        'channel_priority: strict' > /opt/conda/.condarc
+
+    # Single combined solve for all 8 Bioconda peak callers, EGC-genetrack Python deps,
+    # OpenJDK 17 (for EGC-chexmix + MultiGPS), MEME (for EGC-chexmix motif discovery), and helpers
+    micromamba install -y -n base \
+        -c conda-forge \
+        -c bioconda \
+        python=3.11 \
+        macs2=2.2.9.1 \
+        macs3=3.0.4 \
+        "numba>=0.60" \
+        "scipy>=1.13" \
+        "matplotlib-base>=3.8" \
+        "pysam>=0.22" \
+        genrich=0.6.2 \
+        seacr=1.3 \
+        gopeaks=1.0.0 \
+        epic2=0.0.54 \
+        homer=5.1 \
+        multigps=0.74 \
+        meme=5.5.8 \
+        openjdk=17 \
+        samtools \
+        htslib \
+        bedtools=2.31.1 \
+        ucsc-bedgraphtobigwig \
+        pigz=2.8
+
+    # Redirect Numba disk cache away from the read-only .sif site-packages into
+    # per-user node-local scratch ($SLURMTMPDIR or /tmp) so @njit(cache=True) in
+    # EGC-genetrack works cleanly on any HPC CPU architecture without multi-user collisions.
+    printf '%s\n' \
+        'import os' \
+        'import tempfile' \
+        '' \
+        'if "NUMBA_CACHE_DIR" not in os.environ:' \
+        '    os.environ["NUMBA_CACHE_DIR"] = os.path.join(' \
+        '        os.environ.get("SLURMTMPDIR") or tempfile.gettempdir(),' \
+        '        f"egc_numba_{os.getuid()}",' \
+        '    )' > /opt/conda/lib/python3.11/site-packages/sitecustomize.py
+
+    # Install EGC-genetrack v3.0.0 pinned to commit a39206c1eda0ea9fcae2d8d28fd4183d8d1f3407
+    git clone https://github.com/EpiGenomicsCode/EGC-genetrack.git /tmp/EGC-genetrack
+    cd /tmp/EGC-genetrack
+    git checkout a39206c1eda0ea9fcae2d8d28fd4183d8d1f3407
+    /opt/conda/bin/pip install --no-deps --no-build-isolation --no-cache-dir .
+    test -x /opt/conda/bin/egc-genetrack
+    cd /opt
+    rm -rf /tmp/EGC-genetrack
+
+    # Build EGC-chexmix v1.0 shadowJar pinned to commit e71221a15c2b2d36c3c0b51210bf08b1bab8ba01
+    git clone https://github.com/EpiGenomicsCode/EGC-chexmix.git /tmp/EGC-chexmix
+    cd /tmp/EGC-chexmix
+    git checkout e71221a15c2b2d36c3c0b51210bf08b1bab8ba01
+    chmod +x ./gradlew
+    JAVA_HOME=/opt/conda GRADLE_USER_HOME=/tmp/gradle_cache ./gradlew :chexmix:shadowJar --no-daemon
+    mkdir -p /opt/chexmix
+    cp chexmix/build/libs/chexmix-1.0.jar /opt/chexmix/chexmix.jar
+    test -s /opt/chexmix/chexmix.jar
+    cd /opt
+    rm -rf /tmp/EGC-chexmix /tmp/gradle_cache
+
+    # Create POSIX wrapper for EGC-chexmix supporting JAVA_OPTS and leading -X*/-D* JVM flags
+    mkdir -p /usr/local/bin
+    printf '%s\n' \
+        '#!/bin/sh' \
+        'set -eu' \
+        'jvm_flags=""' \
+        'while [ $# -gt 0 ]; do' \
+        '    case "$1" in' \
+        '        -X*|-D*)' \
+        '            jvm_flags="${jvm_flags} $1"' \
+        '            shift' \
+        '            ;;' \
+        '        *)' \
+        '            break' \
+        '            ;;' \
+        '    esac' \
+        'done' \
+        'exec java -Djava.awt.headless=true ${JAVA_OPTS:-} ${jvm_flags} -jar /opt/chexmix/chexmix.jar "$@"' \
+        > /usr/local/bin/chexmix
+    chmod a+rx /usr/local/bin/chexmix
+
+    # Convenience lowercase symlinks alongside upstream Genrich and SEACR_1.3.sh
+    ln -sf /opt/conda/bin/Genrich /usr/local/bin/genrich
+    ln -sf /opt/conda/bin/SEACR_1.3.sh /usr/local/bin/seacr
+
+    {
+        echo "# Source-built EGC repositories"
+        echo "EGC-genetrack v3.0.0 (https://github.com/EpiGenomicsCode/EGC-genetrack @ a39206c1eda0ea9fcae2d8d28fd4183d8d1f3407)"
+        echo "EGC-chexmix v1.0 (https://github.com/EpiGenomicsCode/EGC-chexmix @ e71221a15c2b2d36c3c0b51210bf08b1bab8ba01)"
+        echo ""
+        echo "# Conda/micromamba packages"
+        micromamba list -n base
+    } > /opt/egc-manifest.txt
+
+    micromamba clean --all --yes
+    rm -rf /opt/conda/pkgs
+
+    chmod -R a+rX /opt/conda /opt/chexmix
+    chmod a+rx /usr/local/bin/chexmix
+    chmod a+r /opt/egc-manifest.txt
+
+    # Bundle Stage 1 artifacts inside /opt (Apptainer bind-mounts host /tmp during %post)
+    tar -cf /opt/stage1_bundle.tar \
+        /opt/conda \
+        /opt/chexmix \
+        /usr/local/bin/chexmix \
+        /usr/local/bin/genrich \
+        /usr/local/bin/seacr \
+        /opt/egc-manifest.txt
+
+Bootstrap: docker
+From: mambaorg/micromamba:2.3.0-debian12-slim
+Stage: runtime
+
+%files from builder
+    /opt/stage1_bundle.tar /opt/stage1_bundle.tar
+
+%labels
+    Author William KM Lai
+    Version 1.0
+    Software EGC-genetrack=3.0.0, EGC-chexmix=1.0, macs2=2.2.9.1, macs3=3.0.4, genrich=0.6.2, seacr=1.3, gopeaks=1.0.0, epic2=0.0.54, homer=5.1, multigps=0.74, meme=5.5.8
+    Description "Multi-stage epigenomics peak-calling toolkit (EGC-genetrack, EGC-chexmix, MACS2, MACS3, Genrich, SEACR, GoPeaks, epic2, HOMER, MultiGPS + MEME, samtools, bedtools)"
+    org.opencontainers.image.vendor "EpiGenomicsCode"
+    org.opencontainers.image.licenses "MIT"
+    org.opencontainers.image.source "https://github.com/EpiGenomicsCode/EGC-containers"
+
+%help
+    Multi-stage Apptainer/Singularity container bundling 10 epigenomics peak callers
+    spanning ChIP-exo, ChIP-seq, ATAC-seq, CUT&RUN, CUT&Tag, MNase-seq, and broad
+    histone domains, plus MEME, samtools, htslib, bedtools, and bedGraphToBigWig.
+
+    Included peak callers:
+      - EGC-genetrack 3.0.0 : egc-genetrack, genetrack, cwpair, repmatch (ChIP-exo / MNase-seq)
+      - EGC-chexmix 1.0     : chexmix (ChIP-exo binding events + subtype discovery; MEME 5.5.8 bundled)
+      - MACS2 2.2.9.1       : macs2 (narrow/broad ChIP-seq & ATAC-seq)
+      - MACS3 3.0.4         : macs3 (next-gen MACS + hmmratac ATAC-seq caller)
+      - Genrich 0.6.2       : Genrich / genrich (ATAC-seq & ChIP-seq with replicate combining)
+      - SEACR 1.3           : SEACR_1.3.sh / seacr (CUT&RUN / CUT&Tag sparse-background caller)
+      - GoPeaks 1.0.0       : gopeaks (fast Go caller for CUT&TAG / CUT&RUN)
+      - epic2 0.0.54        : epic2 (broad histone modification domains; modern SICER successor)
+      - HOMER 5.1           : makeTagDirectory, findPeaks, annotatePeaks.pl (ChIP-seq / GRO-seq / motifs)
+      - MultiGPS 0.74       : multigps (multi-condition ChIP-seq / ChIP-exo binding discovery)
+
+    Bundled helpers:
+      - meme 5.5.8, openjdk 17, samtools, htslib (bgzip, tabix), bedtools 2.31.1,
+        ucsc-bedgraphtobigwig, pigz 2.8
+
+    Usage:
+      apptainer exec peak_calling_toolkit_1.0.sif egc-genetrack --help
+      apptainer exec peak_calling_toolkit_1.0.sif chexmix -Xmx16G --geninfo chrom.sizes --expt sample.bam --out out/sample
+      apptainer exec peak_calling_toolkit_1.0.sif macs3 callpeak -t treat.bam -c ctrl.bam -f BAMPE -g hs -n sample
+
+%environment
+    export MAMBA_ROOT_PREFIX=/opt/conda
+    export JAVA_HOME=/opt/conda
+    export PATH="/usr/local/bin:/opt/conda/bin:$PATH"
+    export R_LIBS_SITE="/opt/conda/lib/R/library"
+    export R_PROFILE_USER="/dev/null"
+    export R_ENVIRON_USER="/dev/null"
+    export R_LIBS_USER="/nonexistent"
+    export MPLBACKEND=Agg
+    export PYTHONNOUSERSITE=1
+    export LC_ALL=C.UTF-8
+    export LANG=C.UTF-8
+    unset PYTHONPATH
+    unset LD_LIBRARY_PATH
+    unset PERL5LIB
+    unset PERL_LOCAL_LIB_ROOT
+
+%post
+    set -e
+    export DEBIAN_FRONTEND=noninteractive
+
+    rm -rf /opt/conda
+    tar --no-same-owner -xf /opt/stage1_bundle.tar -C /
+    rm -f /opt/stage1_bundle.tar
+
+    apt-get update -y && apt-get install -y --no-install-recommends \
+        bc \
+        ca-certificates \
+        fontconfig \
+        libfreetype6 \
+        procps \
+        unzip \
+        && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+    # Ensure interactive bash shells preserve R library isolation
+    echo "export R_LIBS_SITE=/opt/conda/lib/R/library" >> /etc/bash.bashrc
+    echo "export R_LIBS_USER=/nonexistent" >> /etc/bash.bashrc
+
+    chmod -R a+rX /opt/conda /opt/chexmix
+    chmod a+rx /usr/local/bin/chexmix
+    chmod a+r /opt/egc-manifest.txt
+
+%runscript
+    if [ $# -eq 0 ]; then
+        echo "Peak Calling Toolkit container (peak_calling_toolkit_1.0.sif)"
+        echo "Includes 10 peak callers + workflow helpers:"
+        echo "  - ChIP-exo / high-res : EGC-genetrack 3.0.0 (egc-genetrack, genetrack, cwpair, repmatch)"
+        echo "                          EGC-chexmix 1.0 (chexmix + MEME 5.5.8), MultiGPS 0.74 (multigps)"
+        echo "  - ChIP-seq / ATAC-seq : MACS2 2.2.9.1 (macs2), MACS3 3.0.4 (macs3), Genrich 0.6.2 (Genrich)"
+        echo "  - CUT&RUN / CUT&Tag   : SEACR 1.3 (SEACR_1.3.sh / seacr), GoPeaks 1.0.0 (gopeaks)"
+        echo "  - Broad / multi-assay : epic2 0.0.54 (epic2), HOMER 5.1 (makeTagDirectory, findPeaks)"
+        echo "  - Helpers             : samtools, htslib, bedtools 2.31.1, bedGraphToBigWig, pigz 2.8"
+        echo ""
+        echo "Examples:"
+        echo "  apptainer exec peak_calling_toolkit_1.0.sif egc-genetrack --help"
+        echo "  apptainer exec peak_calling_toolkit_1.0.sif chexmix -Xmx16G --help"
+        echo "  apptainer exec peak_calling_toolkit_1.0.sif macs3 --version"
+        exit 0
+    fi
+    exec "$@"
+
+%test
+    set -e
+    export MAMBA_ROOT_PREFIX=/opt/conda
+    export JAVA_HOME=/opt/conda
+    export PATH="/usr/local/bin:/opt/conda/bin:$PATH"
+    export R_LIBS_SITE="/opt/conda/lib/R/library"
+    export R_PROFILE_USER="/dev/null"
+    export R_ENVIRON_USER="/dev/null"
+    export R_LIBS_USER="/nonexistent"
+    export MPLBACKEND=Agg
+    export PYTHONNOUSERSITE=1
+    export LC_ALL=C.UTF-8
+    unset PYTHONPATH LD_LIBRARY_PATH PERL5LIB PERL_LOCAL_LIB_ROOT
+
+    echo "=== 1. EGC-genetrack & Numba cache isolation ==="
+    command -v egc-genetrack
+    command -v genetrack
+    command -v cwpair
+    command -v repmatch
+    egc-genetrack --help >/dev/null
+    python3 -c "import os, genetrack; assert 'NUMBA_CACHE_DIR' in os.environ; print('EGC-genetrack OK; NUMBA_CACHE_DIR =', os.environ['NUMBA_CACHE_DIR'])"
+
+    echo ""
+    echo "=== 2. EGC-chexmix & MEME ==="
+    test -s /opt/chexmix/chexmix.jar
+    chexmix_out="$(chexmix --help 2>&1 || true)"
+    printf '%s\n' "$chexmix_out" | head -n 5
+    printf '%s\n' "$chexmix_out" | grep -qi "ChExMix"
+    meme -version
+    java -version
+
+    echo ""
+    echo "=== 3. MACS2, MACS3, Genrich, SEACR, GoPeaks, epic2, HOMER, MultiGPS ==="
+    macs2 --version
+    macs3 --version
+    Genrich --version
+    command -v genrich
+    seacr_out="$(SEACR_1.3.sh 2>&1 || true)"
+    printf '%s\n' "$seacr_out" | head -n 3
+    printf '%s\n' "$seacr_out" | grep -qi "SEACR"
+    command -v seacr
+    gopeaks --version
+    epic2 --version
+    command -v makeTagDirectory
+    command -v findPeaks
+    command -v annotatePeaks.pl
+    homer_out="$(findPeaks 2>&1 || true)"
+    printf '%s\n' "$homer_out" | head -n 3
+    printf '%s\n' "$homer_out" | grep -qi "findPeaks"
+    multigps_out="$(multigps --help 2>&1 || true)"
+    printf '%s\n' "$multigps_out" | head -n 3
+    printf '%s\n' "$multigps_out" | grep -qi "MultiGPS"
+
+    echo ""
+    echo "=== 4. Workflow helpers & package manifest ==="
+    samtools --version
+    bgzip --version
+    bedtools --version
+    pigz --version
+    bg2bw_out="$(bedGraphToBigWig 2>&1 || true)"
+    printf '%s\n' "$bg2bw_out" | head -n 2
+    printf '%s\n' "$bg2bw_out" | grep -qi "bedGraphToBigWig"
+    test -s /opt/egc-manifest.txt
+
+    echo ""
+    echo "=== 5. Shared library checks ==="
+    for tool in Genrich gopeaks samtools bedtools bedGraphToBigWig; do
+        tool_bin="$(command -v "$tool")"
+        if ldd "$tool_bin" 2>/dev/null | grep -q "not found"; then
+            echo "ERROR: Missing shared libraries for $tool" >&2
+            ldd "$tool_bin" >&2
+            exit 1
+        fi
+        echo "  $tool ldd OK"
+    done
+
+    echo ""
+    echo "=== All peak_calling_toolkit %test checks passed ==="

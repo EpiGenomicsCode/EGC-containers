@@ -13,6 +13,7 @@ DIFF_OMICS_R_SIF           := diff_omics_r_1.0.sif
 FITHICHIP_SIF              := fithichip_11.0.sif
 MEME_SIF                   := meme_5.5.8.sif
 MEME_MPI_SIF               := meme_5.5.8_mpi.sif
+PEAK_CALLING_TOOLKIT_SIF   := peak_calling_toolkit_1.0.sif
 QC_TRIM_TOOLKIT_SIF        := qc_trim_toolkit_1.0.sif
 RNASEQ_TOOLKIT_SIF         := rnaseq_toolkit_1.0.sif
 SCRIPTMANAGER_SAMTOOLS_SIF := scriptmanager_samtools_1.3.sif
@@ -27,6 +28,7 @@ CONTAINERS := \
 	fithichip \
 	meme \
 	meme_mpi \
+	peak_calling_toolkit \
 	qc_trim_toolkit \
 	rnaseq_toolkit \
 	scriptmanager_samtools \
@@ -41,6 +43,7 @@ ALL_SIFS := \
 	$(FITHICHIP_SIF) \
 	$(MEME_SIF) \
 	$(MEME_MPI_SIF) \
+	$(PEAK_CALLING_TOOLKIT_SIF) \
 	$(QC_TRIM_TOOLKIT_SIF) \
 	$(RNASEQ_TOOLKIT_SIF) \
 	$(SCRIPTMANAGER_SAMTOOLS_SIF) \
@@ -56,11 +59,11 @@ help:
 	@echo ""
 	@echo "Usage:"
 	@echo "  make lint                              Validate .def syntax, naming, catalog, and READMEs"
-	@echo "  make list                              List all 12 versioned .sif outputs"
+	@echo "  make list                              List all 13 versioned .sif outputs"
 	@echo "  make pull-<container>                  Pull pre-built .sif from GHCR into SIF_DIR (no root needed)"
-	@echo "  make pull-all                          Pull all 12 pre-built .sif images from GHCR into SIF_DIR"
+	@echo "  make pull-all                          Pull all 13 pre-built .sif images from GHCR into SIF_DIR"
 	@echo "  make <container>                       Build versioned <SIF_DIR>/<container>_<version>.sif from .def"
-	@echo "  make build-all                         Build all 12 versioned container .sif images"
+	@echo "  make build-all                         Build all 13 versioned container .sif images"
 	@echo "  make test-<container>                  Run %test + toy-data functional test on one container"
 	@echo "  make test-functional-all               Run toy-data functional tests on every built .sif in SIF_DIR"
 	@echo "  make test-all                          Run %test on every built .sif in SIF_DIR"
@@ -113,6 +116,10 @@ pull-meme_mpi:
 	@mkdir -p $(SIF_DIR)
 	$(CONTAINER_ENGINE) pull $(PULL_FLAGS) $(SIF_DIR)/$(MEME_MPI_SIF) $(GHCR_REGISTRY)/meme_mpi:5.5.8
 
+pull-peak_calling_toolkit:
+	@mkdir -p $(SIF_DIR)
+	$(CONTAINER_ENGINE) pull $(PULL_FLAGS) $(SIF_DIR)/$(PEAK_CALLING_TOOLKIT_SIF) $(GHCR_REGISTRY)/peak_calling_toolkit:1.0
+
 pull-qc_trim_toolkit:
 	@mkdir -p $(SIF_DIR)
 	$(CONTAINER_ENGINE) pull $(PULL_FLAGS) $(SIF_DIR)/$(QC_TRIM_TOOLKIT_SIF) $(GHCR_REGISTRY)/qc_trim_toolkit:1.0
@@ -156,6 +163,9 @@ meme:
 meme_mpi:
 	$(CONTAINER_ENGINE) build $(BUILD_FLAGS) $(SIF_DIR)/$(MEME_MPI_SIF) meme/meme_5.5.8_mpi.def
 
+peak_calling_toolkit:
+	$(CONTAINER_ENGINE) build $(BUILD_FLAGS) $(SIF_DIR)/$(PEAK_CALLING_TOOLKIT_SIF) peak_calling_toolkit/peak_calling_toolkit_1.0.def
+
 qc_trim_toolkit:
 	$(CONTAINER_ENGINE) build $(BUILD_FLAGS) $(SIF_DIR)/$(QC_TRIM_TOOLKIT_SIF) qc_trim_toolkit/qc_trim_toolkit_1.0.def
 
@@ -194,6 +204,9 @@ test-meme:
 test-meme_mpi:
 	CONTAINER_ENGINE=$(CONTAINER_ENGINE) bash tests/test_meme_mpi.sh $(SIF_DIR)/$(MEME_MPI_SIF)
 
+test-peak_calling_toolkit:
+	CONTAINER_ENGINE=$(CONTAINER_ENGINE) bash tests/test_peak_calling_toolkit.sh $(SIF_DIR)/$(PEAK_CALLING_TOOLKIT_SIF)
+
 test-qc_trim_toolkit:
 	CONTAINER_ENGINE=$(CONTAINER_ENGINE) bash tests/test_qc_trim_toolkit.sh $(SIF_DIR)/$(QC_TRIM_TOOLKIT_SIF)
 
@@ -218,6 +231,7 @@ test-functional-all:
 			fithichip)              sif="$(FITHICHIP_SIF)" ;; \
 			meme)                   sif="$(MEME_SIF)" ;; \
 			meme_mpi)               sif="$(MEME_MPI_SIF)" ;; \
+			peak_calling_toolkit)   sif="$(PEAK_CALLING_TOOLKIT_SIF)" ;; \
 			qc_trim_toolkit)        sif="$(QC_TRIM_TOOLKIT_SIF)" ;; \
 			rnaseq_toolkit)         sif="$(RNASEQ_TOOLKIT_SIF)" ;; \
 			scriptmanager_samtools) sif="$(SCRIPTMANAGER_SAMTOOLS_SIF)" ;; \

@@ -72,6 +72,15 @@
     "test_script": "tests/test_meme_mpi.sh"
   },
   {
+    "target": "peak_calling_toolkit",
+    "dir": "peak_calling_toolkit",
+    "def_file": "peak_calling_toolkit/peak_calling_toolkit_1.0.def",
+    "sif": "peak_calling_toolkit_1.0.sif",
+    "oras_repo": "peak_calling_toolkit",
+    "oras_tag": "1.0",
+    "test_script": "tests/test_peak_calling_toolkit.sh"
+  },
+  {
     "target": "qc_trim_toolkit",
     "dir": "qc_trim_toolkit",
     "def_file": "qc_trim_toolkit/qc_trim_toolkit_1.0.def",

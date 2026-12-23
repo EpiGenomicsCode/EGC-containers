@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Pull all 12 version-pinned EGC-containers .sif images from GHCR into a shared directory.
+# Pull all 13 version-pinned EGC-containers .sif images from GHCR into a shared directory.
 # Usage (on an HPC compute node or interactive job):
 #   bash pull_all_containers.sh [--force|-f] [destination_dir]
 #   bash pull_all_containers.sh /projects/academic/<your_group>/containers
@@ -58,6 +58,7 @@ CONTAINERS=(
     "fithichip_11.0.sif|fithichip:11.0"
     "meme_5.5.8.sif|meme:5.5.8"
     "meme_5.5.8_mpi.sif|meme_mpi:5.5.8"
+    "peak_calling_toolkit_1.0.sif|peak_calling_toolkit:1.0"
     "qc_trim_toolkit_1.0.sif|qc_trim_toolkit:1.0"
     "rnaseq_toolkit_1.0.sif|rnaseq_toolkit:1.0"
     "scriptmanager_samtools_1.3.sif|scriptmanager_samtools:1.3"
